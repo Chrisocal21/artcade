@@ -9,6 +9,7 @@ const AUTOSAVE_MS = 3000;
 
 let active = null;      // { meta, inst, timer, paused }
 let installEvent = null;
+let launching = false;
 
 // ---------- helpers ----------
 const el = (html) => {
@@ -30,13 +31,13 @@ function ago(ts) {
 // ---------- Home ----------
 let activeChip = 'All';
 
-function card(g) {
+function card(g, compact) {
   const save = g.comingSoon ? null : loadGame(g.id);
   const status = g.comingSoon
     ? `<span class="pill">${icons.lock}<span>Coming soon</span></span>`
-    : `<span class="pill accent">${save ? (save.summary || 'In progress') : 'New'}</span>`;
+    : save ? `<span class="pill accent"></span>` : '';
   const c = el(`
-    <button class="card ${g.comingSoon ? 'soon' : ''}" style="--accent:${g.color}" ${g.comingSoon ? 'disabled' : ''}>
+    <button type="button" class="card ${compact ? 'compact' : ''} ${g.comingSoon ? 'soon' : ''}" style="--accent:${g.color}" ${g.comingSoon ? 'disabled' : ''}>
       <div class="card-art"><img src="${g.banner}" alt="" draggable="false"></div>
       <div class="card-info">
         <div class="card-icon">${icons[g.icon]}</div>
@@ -47,71 +48,126 @@ function card(g) {
         </div>
       </div>
     </button>`);
+  if (save) c.querySelector('.pill.accent').textContent = save.summary || 'In progress';
   if (!g.comingSoon) c.addEventListener('click', () => { buzz(); openGame(g.id); });
   return c;
 }
 
-function row(title, list) {
-  const sec = el(`<section class="shelf"><h2 class="shelf-title">${title}</h2><div class="shelf-row"></div></section>`);
+function row(title, list, compact = false) {
+  const sec = el(`<section class="shelf"><h2 class="shelf-title">${title}</h2><div class="shelf-row ${compact ? 'compact-row' : ''}"></div></section>`);
   const r = sec.querySelector('.shelf-row');
-  list.forEach((g) => r.appendChild(card(g)));
+  list.forEach((g) => r.appendChild(card(g, compact)));
   return sec;
 }
 
-function renderHome() {
-  app.innerHTML = '';
-  const ready = !!navigator.serviceWorker?.controller;
+function featured(game) {
+  const save = loadGame(game.id);
+  const section = el(`
+    <section class="featured" aria-labelledby="featured-title">
+      <div class="featured-copy">
+        <p class="feature-label">Featured game</p>
+        <h2 id="featured-title">${game.name}</h2>
+        <p class="feature-tags">${game.tags.join(' · ')}</p>
+        <button type="button" class="btn primary">${icons.play}<span>${save ? 'Resume game' : 'Play now'}</span></button>
+      </div>
+      <div class="featured-art"><img src="${game.banner}" alt="" draggable="false"></div>
+    </section>`);
+  section.querySelector('button').addEventListener('click', () => { buzz(); openGame(game.id); });
+  return section;
+}
 
+function renderHome() {
+  const ready = !!navigator.serviceWorker?.controller;
   const screen = el(`
     <div class="shell">
-      <nav class="rail">
-        <div class="rail-brand">${icons.factory}</div>
-        <button class="rail-item active">${icons.pad}<span>Games</span></button>
-        <button class="rail-item" id="settings-btn">${icons.gear}<span>Settings</span></button>
-        <div class="rail-spacer"></div>
-        <div class="rail-status ${ready ? 'ready' : ''}" id="offline-badge">${icons.plane}<span>${ready ? 'Offline ready' : 'Caching'}</span></div>
-      </nav>
       <main class="home">
-        <div class="chips" id="chips"></div>
-        <div id="shelves"></div>
+        <div class="home-inner">
+          <header class="home-header">
+            <h1>Artcade</h1>
+            <div class="home-actions">
+              <div class="rail-status ${ready ? 'ready' : ''}" id="offline-badge" role="status">${icons.plane}<span>${ready ? 'Offline ready' : 'Offline setup'}</span></div>
+              <button type="button" class="chip install" id="install-btn" ${installEvent ? '' : 'hidden'}>${icons.download}<span>Install</span></button>
+              <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings">${icons.gear}</button>
+            </div>
+          </header>
+          <div class="chips" id="chips" role="group" aria-label="Game categories"></div>
+          <div id="shelves"></div>
+        </div>
       </main>
     </div>`);
 
   const chips = screen.querySelector('#chips');
-  for (const cat of categories) {
-    const b = el(`<button class="chip ${cat === activeChip ? 'on' : ''}">${cat}</button>`);
-    b.addEventListener('click', () => { buzz(); activeChip = cat; renderHome(); });
-    chips.appendChild(b);
+  const shelves = screen.querySelector('#shelves');
+  const library = games.filter((game) => game.id !== 'continental-drift' && game.offline !== false);
+  const playable = library.filter((game) => !game.comingSoon && game.path);
+  const spotlight = playable[0];
+
+  function renderShelves() {
+    const matches = (game) => activeChip === 'All' || game.tags.includes(activeChip);
+    const visible = playable.filter(matches);
+    const upcoming = library.filter((game) => game.comingSoon && matches(game));
+
+    shelves.replaceChildren();
+    if (activeChip === 'All' && spotlight) shelves.appendChild(featured(spotlight));
+    const started = visible
+      .map((game) => ({ game, save: loadGame(game.id) }))
+      .filter(({ save }) => save)
+      .sort((a, b) => b.save.updatedAt - a.save.updatedAt)
+      .map(({ game }) => game);
+    if (started.length) shelves.appendChild(row('Continue playing', started, true));
+
+    const remaining = visible.filter((game) => activeChip !== 'All' || game !== spotlight);
+    if (remaining.length) shelves.appendChild(row(activeChip === 'All' ? 'More games' : activeChip, remaining));
+    if (upcoming.length) shelves.appendChild(row('Coming soon', upcoming));
+    if (!visible.length && !upcoming.length) shelves.appendChild(el('<p class="muted empty">No games in this category yet.</p>'));
   }
-  const install = el(`<button class="chip install" id="install-btn" ${installEvent ? '' : 'hidden'}>${icons.download}<span>Install</span></button>`);
+
+  for (const category of categories.filter((item) => item === 'All' || library.some((game) => game.tags.includes(item)))) {
+    const button = el(`<button type="button" class="chip" aria-pressed="${category === activeChip}">${category}</button>`);
+    button.addEventListener('click', () => {
+      if (activeChip === category) return;
+      buzz();
+      chips.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+      activeChip = category;
+      renderShelves();
+    });
+    chips.appendChild(button);
+  }
+
+  const install = screen.querySelector('#install-btn');
   install.addEventListener('click', async () => {
-    if (!installEvent) return;
-    installEvent.prompt();
-    await installEvent.userChoice;
+    const prompt = installEvent;
+    if (!prompt) return;
     installEvent = null;
     install.hidden = true;
+    await prompt.prompt();
   });
-  chips.appendChild(install);
 
-  const shelves = screen.querySelector('#shelves');
-  const filtered = games.filter((g) => activeChip === 'All' || g.tags.includes(activeChip));
-  const started = filtered
-    .filter((g) => !g.comingSoon && loadGame(g.id))
-    .sort((a, b) => loadGame(b.id).updatedAt - loadGame(a.id).updatedAt);
-  if (started.length) shelves.appendChild(row('Continue playing', started));
-  const rest = filtered.filter((g) => !started.includes(g));
-  if (rest.length) shelves.appendChild(row(activeChip === 'All' ? 'All games' : activeChip, rest));
-  if (!filtered.length) shelves.appendChild(el('<p class="muted empty">Nothing here yet.</p>'));
-
-  app.appendChild(screen);
-  screen.querySelector('#settings-btn').addEventListener('click', () => openSettings());
+  renderShelves();
+  app.replaceChildren(screen);
+  screen.querySelector('#settings-btn').addEventListener('click', openSettings);
 }
 
 // ---------- Game host ----------
 async function openGame(id) {
   const meta = games.find((g) => g.id === id);
-  if (!meta || meta.comingSoon) return;
-  const mod = await import(meta.path);
+  if (!meta || meta.comingSoon || active || launching) return;
+  launching = true;
+  let mod;
+  try {
+    mod = await import(meta.path);
+  } catch (error) {
+    console.error('Could not load game', error);
+    const message = el('<p class="launch-error" role="alert"></p>');
+    message.textContent = `Could not load ${meta.name}. Try again.`;
+    const shelves = app.querySelector('#shelves');
+    shelves?.querySelector('.launch-error')?.remove();
+    shelves?.prepend(message);
+    return;
+  } finally {
+    launching = false;
+  }
 
   app.innerHTML = '';
   const view = el(`

@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
-const VERSION = 'arcade-v4';
+const VERSION = 'arcade-v5-home';
 const FILES = [
   './',
   'index.html',
