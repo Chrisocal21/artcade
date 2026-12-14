@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
-const VERSION = 'arcade-v3';
+const VERSION = 'arcade-v4';
 const FILES = [
   './',
   'index.html',
@@ -12,6 +12,8 @@ const FILES = [
   'js/icons.js',
   'games/registry.js',
   'games/pocket-factory/game.js',
+  'games/pocket-factory/levels.js',
+  'games/pocket-factory/style.css',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
