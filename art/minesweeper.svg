@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 288">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f3b3a"/><stop offset="1" stop-color="#5fb3a1"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient></defs>
+<rect width="640" height="288" fill="url(#g)"/>
+<g transform="translate(330 -40) rotate(18)">
+<g id="row">
+<rect x="0" y="0" width="52" height="52" rx="8" fill="#e6f3ef"/><rect x="58" y="0" width="52" height="52" rx="8" fill="#9ed4c6"/><rect x="116" y="0" width="52" height="52" rx="8" fill="#9ed4c6"/><rect x="174" y="0" width="52" height="52" rx="8" fill="#e6f3ef"/><rect x="232" y="0" width="52" height="52" rx="8" fill="#9ed4c6"/>
+</g>
+<use href="#row" y="58"/><use href="#row" y="116"/><use href="#row" y="174"/><use href="#row" y="232"/>
+<g font-family="system-ui,sans-serif" font-weight="800" font-size="30" text-anchor="middle">
+<text x="26" y="37" fill="#2b6cb0">1</text><text x="200" y="37" fill="#2f855a">2</text><text x="84" y="153" fill="#c53030">3</text><text x="258" y="211" fill="#2b6cb0">1</text>
+</g>
+<g><path d="M140 72v34" stroke="#12161f" stroke-width="4"/><path d="M140 72l22 9-22 9z" fill="#e53e3e"/>
+<path d="M198 188v34" stroke="#12161f" stroke-width="4"/><path d="M198 188l22 9-22 9z" fill="#e53e3e"/></g>
+<circle cx="26" cy="200" r="14" fill="#12161f"/>
+</g>
+<rect width="640" height="288" fill="url(#shade)"/>
+<text x="28" y="262" font-family="system-ui,sans-serif" font-weight="900" font-style="italic" font-size="34" fill="#fff">SWEEP THE FIELD</text>
+</svg>

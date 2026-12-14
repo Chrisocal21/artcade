@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 288">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec9e8"/><stop offset="1" stop-color="#e8f1d0"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient></defs>
+<rect width="640" height="288" fill="url(#sky)"/>
+<circle cx="540" cy="60" r="34" fill="#ffd27a"/>
+<path d="M0 130Q160 90 320 120T640 110V288H0z" fill="#7cb85a"/>
+<path d="M0 160Q200 130 400 155T640 150V288H0z" fill="#5c9a44"/>
+<g fill="none" stroke="#3f7a32" stroke-width="10" stroke-linecap="round">
+<path d="M40 190L-20 288M120 186L80 288M200 184L180 288M280 182L280 288M360 182L380 288M440 184L480 288M520 186L580 288M600 190L680 288"/></g>
+<g fill="#9ccf6a"><circle cx="110" cy="210" r="9"/><circle cx="196" cy="226" r="9"/><circle cx="282" cy="214" r="9"/><circle cx="368" cy="232" r="9"/><circle cx="452" cy="212" r="9"/></g>
+<g><rect x="430" y="80" width="90" height="62" fill="#c0503a"/><path d="M420 84l55-36 55 36z" fill="#8f3426"/><rect x="462" y="104" width="26" height="38" fill="#f3e2c0"/><path d="M462 104l26 38M488 104l-26 38" stroke="#c0503a" stroke-width="3"/></g>
+<rect width="640" height="288" fill="url(#shade)"/>
+<text x="28" y="262" font-family="system-ui,sans-serif" font-weight="900" font-style="italic" font-size="34" fill="#fff">PLANT. HARVEST. SELL.</text>
+</svg>
