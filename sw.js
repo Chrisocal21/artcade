@@ -1,7 +1,7 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
 const GUESTS = 'artcade-guests';   // downloaded guest games survive app updates
-const VERSION = 'artcade-v19';
+const VERSION = 'artcade-v20';
 const FILES = [
   './',
   'index.html',
@@ -49,7 +49,7 @@ const FILES = [
   'games/guest-frame.js',
   'art/banners/puzzles.jpg',
   'art/banners/2048.jpg',
-  'art/guest-hextris.svg',
+  'art/banners/hextris.jpg',
   'art/guest-adarkroom.svg',
   'art/guest-paint.svg',
   'art/guest-minipaint.svg',
