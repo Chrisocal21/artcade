@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
-const VERSION = 'arcade-v5-home';
+const VERSION = 'artcade-v12';
 const FILES = [
   './',
   'index.html',
@@ -14,6 +14,27 @@ const FILES = [
   'games/pocket-factory/game.js',
   'games/pocket-factory/levels.js',
   'games/pocket-factory/style.css',
+  'games/pocket-factory/art/belt.png',
+  'games/pocket-factory/art/corner.png',
+  'games/pocket-factory/art/tee.png',
+  'games/pocket-factory/art/sidemerge.png',
+  'games/pocket-factory/art/fullmerge.png',
+  'games/pocket-factory/art/bridge.png',
+  'games/pocket-factory/art/endcap.png',
+  'games/pocket-factory/art/splitter3.png',
+  'games/pocket-factory/art/smelter.png',
+  'games/pocket-factory/art/splitter.png',
+  'games/pocket-factory/art/merger.png',
+  'games/pocket-factory/art/assembler.png',
+  'games/pocket-factory/art/source.png',
+  'games/pocket-factory/art/delivery.png',
+  'games/pocket-factory/art/pillar.png',
+  'games/pocket-factory/art/crates.png',
+  'games/pocket-factory/art/ore.png',
+  'games/pocket-factory/art/ingot.png',
+  'games/pocket-factory/art/gear.png',
+  'games/pocket-factory/art/floor.jpg',
+  'games/pocket-factory/art/banner.jpg',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -22,7 +43,8 @@ const FILES = [
   'art/farm.svg',
   'art/dispatch.svg',
   'art/minesweeper.svg',
-  'art/solitaire.svg'
+  'art/solitaire.svg',
+  'art/sketchpad.svg'
 ];
 
 self.addEventListener('install', (e) => {

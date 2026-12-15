@@ -16,6 +16,8 @@ const IC = {
   run: svg('<path d="M7 5l12 7-12 7z"/>'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
   clear: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+  fast: svg('<path d="M4 6l8 6-8 6z"/><path d="M12 6l8 6-8 6z"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 20),
   star: (on, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="${on ? '#f2a93b' : 'none'}" stroke="${on ? '#f2a93b' : '#5b6478'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`
 };
@@ -33,6 +35,16 @@ export default function createGame({ root, buzz = () => {} }) {
   let drag = null;
   let els = {};
   let resultShown = false;
+  let speed = 1;             // 1x, 2x, 4x simulation speed
+  let history = [];          // previous layouts for Undo
+
+  // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear'];
+  const img = {};
+  SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
+  const floorImg = new Image();
+  floorImg.src = new URL('./art/floor.jpg', import.meta.url).href;
+  const ok = (n) => img[n] && img[n].complete && img[n].naturalWidth > 0;
 
   // Per-game stylesheet
   const link = document.createElement('link');
@@ -93,6 +105,7 @@ export default function createGame({ root, buzz = () => {} }) {
     save.current = id;
     pieces = new Map();
     (save.layouts[id] || []).forEach((p) => pieces.set(key(p.x, p.y), { ...p }));
+    history = [];
     tool = level.tools[0];
     resultShown = (save.progress[id]?.stars || 0) > 0;
 
@@ -117,7 +130,9 @@ export default function createGame({ root, buzz = () => {} }) {
             ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : MACHINES[t].name}</span></button>`).join('')}
           </div>
           <div class="pf-count" id="pf-count"></div>
+          <button class="pf-btn" data-act="undo" id="pf-undo">${IC.undo}<span>Undo</span></button>
           <button class="pf-btn" data-act="clear">${IC.clear}<span>Clear</span></button>
+          <button class="pf-btn" data-act="speed" id="pf-speed">${IC.fast}<span>${speed}x</span></button>
           <button class="pf-btn primary" data-act="run" id="pf-run">${IC.run}<span>Run</span></button>
         </div>
         <div class="pf-result" id="pf-result" hidden></div>
@@ -141,6 +156,12 @@ export default function createGame({ root, buzz = () => {} }) {
       if (act === 'levels') { buzz(); showLevels(); }
       if (act === 'run') { buzz(); running ? stopSim() : startSim(); }
       if (act === 'clear') { buzz(); stopSim(); pieces.clear(); persistLayout(); draw(); }
+      if (act === 'undo') { buzz(); undo(); }
+      if (act === 'speed') {
+        buzz();
+        speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+        root.querySelector('#pf-speed span').textContent = `${speed}x`;
+      }
       if (act === 'next') { buzz(); const i = allLevels.indexOf(level); allLevels[i + 1] ? openLevel(allLevels[i + 1].id) : showLevels(); }
       if (act === 'keep') { buzz(); els.result.hidden = true; }
     });
@@ -153,6 +174,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
     refreshTools();
     updateCount();
+    root.querySelector('#pf-undo').disabled = true;
     updateMeter();
     requestAnimationFrame(draw);
   }
@@ -167,9 +189,27 @@ export default function createGame({ root, buzz = () => {} }) {
     els.count.innerHTML = `<b class="${n <= level.par ? 'ok' : ''}">${n}</b><span> pieces · par ${level.par}</span>`;
   }
 
-  function persistLayout() {
-    save.layouts[level.id] = [...pieces.values()].map(({ t, x, y, d }) => ({ t, x, y, d }));
+  function persistLayout(fromUndo = false) {
+    const next = [...pieces.values()].map(({ t, x, y, d }) => ({ t, x, y, d }));
+    const prev = save.layouts[level.id] || [];
+    if (!fromUndo && JSON.stringify(prev) !== JSON.stringify(next)) {
+      history.push(prev);
+      if (history.length > 60) history.shift();
+    }
+    save.layouts[level.id] = next;
     updateCount();
+    const u = root.querySelector('#pf-undo');
+    if (u) u.disabled = history.length === 0;
+  }
+
+  function undo() {
+    const prev = history.pop();
+    if (!prev) return;
+    if (running) stopSim();
+    pieces = new Map();
+    prev.forEach((p) => pieces.set(key(p.x, p.y), { ...p }));
+    persistLayout(true);
+    draw();
   }
 
   // ---------- Geometry ----------
@@ -316,7 +356,8 @@ export default function createGame({ root, buzz = () => {} }) {
           if (!t.item) { t.item = b.item; t.item.px = b.x; t.item.py = b.y; moved.add(t.item); b.item = null; changed = true; }
         } else {
           const m = MACHINES[t.t];
-          if (b.item.type === m.input && t.buf < m.need * 2) { t.buf++; moved.add(b.item); b.item = null; changed = true; }
+          const fromBack = b.x === t.x - DX[t.d] && b.y === t.y - DY[t.d];   // machines take input only from the back
+          if (fromBack && b.item.type === m.input && t.buf < m.need * 2) { t.buf++; moved.add(b.item); b.item = null; changed = true; }
         }
       }
     }
@@ -353,7 +394,8 @@ export default function createGame({ root, buzz = () => {} }) {
           if (!intoSource && !p.item) { p.item = { type: src.item, px: src.x, py: src.y }; break; }
         } else {
           const m = MACHINES[p.t];
-          if (src.item === m.input && p.buf < m.need * 2) { p.buf++; break; }
+          const fromBack = src.x === p.x - DX[p.d] && src.y === p.y - DY[p.d];
+          if (fromBack && src.item === m.input && p.buf < m.need * 2) { p.buf++; break; }
         }
       }
     }
@@ -420,11 +462,50 @@ export default function createGame({ root, buzz = () => {} }) {
   // ---------- Drawing ----------
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
-  function drawItem(ctx, type, cx, cy, size) {
-    ctx.fillStyle = ITEMS[type].color;
-    if (type === 'ore') { ctx.beginPath(); ctx.arc(cx, cy, size * 0.5, 0, Math.PI * 2); ctx.fill(); }
-    else { rr(ctx, cx - size * 0.6, cy - size * 0.38, size * 1.2, size * 0.76, size * 0.18); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // Sides of a tile that something flows into
+  function inputsOf(p) {
+    const out = [];
+    for (let s = 0; s < 4; s++) {
+      if (s === p.d) continue;
+      const nx = p.x + DX[s], ny = p.y + DY[s];
+      const n = pieces.get(key(nx, ny));
+      if (n && n.x + DX[n.d] === p.x && n.y + DY[n.d] === p.y) { out.push(s); continue; }
+      if (sourceAt(nx, ny)) out.push(s);
+    }
+    return out;
+  }
+
+  // Draw a sprite at a tile, rotated by quarter turns, optionally flipped top-to-bottom
+  function sprite(ctx, name, x, y, cell, quarter = 0, flip = false, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((quarter * Math.PI) / 2);
+    if (flip) ctx.scale(1, -1);
+    const s = cell * scale;
+    ctx.drawImage(img[name], -s / 2, -s / 2, s, s);
+    ctx.restore();
+  }
+
+  // Does anything at the belt's front accept items? (belt, machine, delivery)
+  function hasReceiver(p) {
+    const nx = p.x + DX[p.d], ny = p.y + DY[p.d];
+    return isDelivery(nx, ny) || pieces.has(key(nx, ny));
+  }
+
+  // Pick the right connection piece. Art convention: output RIGHT, back = LEFT,
+  // side "B" = BOTTOM (d+1), side "T" = TOP (d+3).
+  function drawBelt(ctx, p, cx, cy, cell) {
+    const ins = new Set(inputsOf(p));
+    const back = ins.has((p.d + 2) % 4), sB = ins.has((p.d + 1) % 4), sT = ins.has((p.d + 3) % 4);
+    if (!ok('belt')) { ctx.fillStyle = '#1d1d1f'; ctx.fillRect(cx - cell / 2, cy - cell * 0.2, cell, cell * 0.4); return; }
+    const d = p.d;
+    if (sB && sT) sprite(ctx, back ? 'fullmerge' : 'sidemerge', cx, cy, cell, d);
+    else if (back && sB) sprite(ctx, 'tee', cx, cy, cell, d);
+    else if (back && sT) sprite(ctx, 'tee', cx, cy, cell, d, true);
+    else if (sB) sprite(ctx, 'corner', cx, cy, cell, (d + 3) % 4);
+    else if (sT) sprite(ctx, 'corner', cx, cy, cell, (d + 1) % 4, true);
+    else if (!hasReceiver(p) && ok('endcap')) sprite(ctx, 'endcap', cx, cy, cell, d);
+    else sprite(ctx, 'belt', cx, cy, cell, d);
   }
 
   function draw() {
@@ -434,103 +515,101 @@ export default function createGame({ root, buzz = () => {} }) {
     const { w, h, cell, ox, oy } = layout();
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, w, h);
     const frac = running ? Math.min(1, acc / TICK_MS) : 1;
     const cx = (x) => ox + x * cell + cell / 2, cy = (y) => oy + y * cell + cell / 2;
-    const pad = Math.max(2, cell * 0.06);
+    const bw = cell * level.w, bh = cell * level.h;
 
-    // Floor
-    for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) {
-      ctx.fillStyle = (x + y) % 2 ? '#1b2130' : '#1e2535';
-      ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+    // Frame and floor
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = cell * 0.4;
+    ctx.fillStyle = '#2b2a28';
+    rr(ctx, ox - cell * 0.16, oy - cell * 0.16, bw + cell * 0.32, bh + cell * 0.32, cell * 0.16); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(ox, oy, bw, bh); ctx.clip();
+    if (floorImg.complete && floorImg.naturalWidth) {
+      const pat = ctx.createPattern(floorImg, 'repeat');
+      pat.setTransform(new DOMMatrix().translate(ox, oy).scale((cell * 4) / floorImg.naturalWidth));
+      ctx.fillStyle = pat;
+    } else ctx.fillStyle = '#5a5249';
+    ctx.fillRect(ox, oy, bw, bh);
+    const g = ctx.createRadialGradient(ox + bw / 2, oy + bh / 2, Math.min(bw, bh) * 0.2, ox + bw / 2, oy + bh / 2, Math.max(bw, bh) * 0.75);
+    g.addColorStop(0, 'rgba(255,220,170,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = g; ctx.fillRect(ox, oy, bw, bh);
+    if (!running) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = 1; x < level.w; x++) { ctx.moveTo(ox + x * cell + 0.5, oy); ctx.lineTo(ox + x * cell + 0.5, oy + bh); }
+      for (let y = 1; y < level.h; y++) { ctx.moveTo(ox, oy + y * cell + 0.5); ctx.lineTo(ox + bw, oy + y * cell + 0.5); }
+      ctx.stroke();
     }
+    ctx.restore();
 
-    // Walls
-    for (const [x, y] of level.walls) {
-      ctx.fillStyle = '#0d1018';
-      rr(ctx, ox + x * cell + pad, oy + y * cell + pad, cell - pad * 2, cell - pad * 2, 8); ctx.fill();
-      ctx.strokeStyle = '#2a3143'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = -1; i < 3; i++) { ctx.moveTo(ox + x * cell + i * cell / 3, oy + y * cell + cell); ctx.lineTo(ox + x * cell + (i + 1) * cell / 3 + cell / 3, oy + y * cell); }
-      ctx.save(); rr(ctx, ox + x * cell + pad, oy + y * cell + pad, cell - pad * 2, cell - pad * 2, 8); ctx.clip(); ctx.stroke(); ctx.restore();
-    }
+    // Walls: pillars and crate stacks
+    level.walls.forEach(([x, y], i) => {
+      const n = (x * 7 + y * 3) % 3 === 0 ? 'crates' : 'pillar';
+      if (ok(n)) sprite(ctx, n, cx(x), cy(y), cell);
+      else { ctx.fillStyle = '#3c4047'; rr(ctx, cx(x) - cell * 0.4, cy(y) - cell * 0.4, cell * 0.8, cell * 0.8, 6); ctx.fill(); }
+    });
 
-    // Belts
-    const t = performance.now() / 1000;
-    for (const p of pieces.values()) {
-      if (p.t !== 'belt') continue;
-      const x = ox + p.x * cell, y = oy + p.y * cell;
-      ctx.fillStyle = '#0f131c';
-      rr(ctx, x + pad, y + pad, cell - pad * 2, cell - pad * 2, cell * 0.18); ctx.fill();
-      ctx.save();
-      ctx.translate(cx(p.x), cy(p.y));
-      ctx.rotate((p.d * Math.PI) / 2);
-      ctx.beginPath(); ctx.rect(-cell / 2 + pad, -cell / 2 + pad, cell - pad * 2, cell - pad * 2); ctx.clip();
-      ctx.strokeStyle = running ? 'rgba(242,169,59,0.55)' : 'rgba(242,169,59,0.35)';
-      ctx.lineWidth = Math.max(2, cell * 0.07); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      const shift = running ? ((t * 4) % 1) * (cell / 2) : 0;
-      for (let i = -2; i < 2; i++) {
-        const sx = i * (cell / 2) + shift;
-        ctx.beginPath(); ctx.moveTo(sx - cell * 0.08, -cell * 0.16); ctx.lineTo(sx + cell * 0.08, 0); ctx.lineTo(sx - cell * 0.08, cell * 0.16); ctx.stroke();
+    // Belts first, machines on top
+    for (const p of pieces.values()) if (p.t === 'belt') drawBelt(ctx, p, cx(p.x), cy(p.y), cell);
+
+    // Sources point at a belt that leads away; delivery takes belts from any side
+    for (const s of level.sources) {
+      let d = 0;
+      for (let k = 0; k < 4; k++) {
+        const n = pieces.get(key(s.x + DX[k], s.y + DY[k]));
+        if (n && !(n.x + DX[n.d] === s.x && n.y + DY[n.d] === s.y)) { d = k; break; }
       }
-      ctx.restore();
+      if (ok('source')) sprite(ctx, 'source', cx(s.x), cy(s.y), cell, d);
     }
+    const wrong = sim && sim.tick - sim.wrongAt < 4;
+    if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
+    if (wrong) { ctx.fillStyle = 'rgba(224,95,95,0.45)'; rr(ctx, ox + level.delivery.x * cell + 4, oy + level.delivery.y * cell + 4, cell - 8, cell - 8, 10); ctx.fill(); }
 
-    // Machines
     for (const p of pieces.values()) {
       const m = MACHINES[p.t];
       if (!m) continue;
-      const x = ox + p.x * cell, y = oy + p.y * cell;
-      ctx.fillStyle = '#5fb3a1';
-      rr(ctx, x + pad, y + pad, cell - pad * 2, cell - pad * 2, cell * 0.2); ctx.fill();
-      // output side marker
-      ctx.save(); ctx.translate(cx(p.x), cy(p.y)); ctx.rotate((p.d * Math.PI) / 2);
-      ctx.fillStyle = '#12161f';
-      ctx.beginPath(); ctx.moveTo(cell * 0.26, -cell * 0.14); ctx.lineTo(cell * 0.42, 0); ctx.lineTo(cell * 0.26, cell * 0.14); ctx.fill();
-      ctx.restore();
-      // window + progress
-      ctx.fillStyle = '#12161f';
-      rr(ctx, x + cell * 0.2, y + cell * 0.22, cell * 0.44, cell * 0.2, 4); ctx.fill();
-      if (p.prog) { ctx.fillStyle = '#f2a93b'; rr(ctx, x + cell * 0.2, y + cell * 0.22, cell * 0.44 * (p.prog / m.time), cell * 0.2, 4); ctx.fill(); }
-      // buffer dots
-      for (let i = 0; i < m.need * 2; i++) {
-        ctx.fillStyle = i < (p.buf || 0) ? ITEMS[m.input].color : 'rgba(18,22,31,0.5)';
-        ctx.beginPath(); ctx.arc(x + cell * (0.28 + i * 0.16), y + cell * 0.66, cell * 0.055, 0, Math.PI * 2); ctx.fill();
-      }
-      if (p.out) drawItem(ctx, p.out, x + cell * 0.66, y + cell * 0.66, cell * 0.12);
+      if (ok(p.t)) sprite(ctx, p.t, cx(p.x), cy(p.y), cell, p.d);
+      // progress strip
+      const sx = ox + p.x * cell + cell * 0.2, sy = oy + p.y * cell + cell * 0.86;
+      ctx.fillStyle = 'rgba(10,12,18,0.7)'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill();
+      if (p.prog) { ctx.fillStyle = '#f2a93b'; rr(ctx, sx, sy, cell * 0.6 * (p.prog / m.time), cell * 0.07, cell * 0.035); ctx.fill(); }
+      else if (p.out) { ctx.fillStyle = '#8fd6a4'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill(); }
     }
 
-    // Sources and delivery
-    const tile = (x, y, color, label, item) => {
-      rr(ctx, ox + x * cell + pad, oy + y * cell + pad, cell - pad * 2, cell - pad * 2, cell * 0.2);
-      ctx.fillStyle = color; ctx.fill();
-      ctx.fillStyle = '#12161f';
-      ctx.font = `800 ${Math.round(cell * 0.2)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, cx(x), oy + y * cell + cell * 0.34);
-      drawItem(ctx, item, cx(x), oy + y * cell + cell * 0.66, cell * 0.13);
-    };
-    for (const s of level.sources) tile(s.x, s.y, '#7c9cf0', 'IN', s.item);
-    const wrong = sim && sim.tick - sim.wrongAt < 4;
-    tile(level.delivery.x, level.delivery.y, wrong ? '#e05f5f' : '#f2a93b', 'OUT', level.delivery.item);
+    // Direction hints while building
+    if (!running) {
+      ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = Math.max(2, cell * 0.04); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const p of pieces.values()) {
+        if (p.t !== 'belt') continue;
+        ctx.save(); ctx.translate(cx(p.x), cy(p.y)); ctx.rotate((p.d * Math.PI) / 2);
+        ctx.beginPath(); ctx.moveTo(-cell * 0.05, -cell * 0.08); ctx.lineTo(cell * 0.05, 0); ctx.lineTo(-cell * 0.05, cell * 0.08); ctx.stroke();
+        ctx.restore();
+      }
+    }
 
-    // Items on belts
+    // Items riding the belts
     for (const p of pieces.values()) {
       if (p.t !== 'belt' || !p.item) continue;
       const fx = p.item.px ?? p.x, fy = p.item.py ?? p.y;
       const ix = fx + (p.x - fx) * frac, iy = fy + (p.y - fy) * frac;
-      drawItem(ctx, p.item.type, cx(ix), cy(iy), cell * 0.17);
+      const n = p.item.type;
+      if (ok(n)) sprite(ctx, n, cx(ix), cy(iy), cell, p.d, false, 1.05);
+      else { ctx.fillStyle = n === 'ore' ? '#9aa3b5' : '#f2a93b'; ctx.beginPath(); ctx.arc(cx(ix), cy(iy), cell * 0.12, 0, 7); ctx.fill(); }
     }
 
     // Drag preview
     if (drag && drag.path) {
-      ctx.strokeStyle = 'rgba(242,169,59,0.9)'; ctx.lineWidth = Math.max(3, cell * 0.08);
+      ctx.fillStyle = 'rgba(242,169,59,0.25)';
+      for (const q of drag.path) { rr(ctx, ox + q.x * cell + 3, oy + q.y * cell + 3, cell - 6, cell - 6, 8); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(242,169,59,0.9)'; ctx.lineWidth = Math.max(3, cell * 0.06);
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
-      drag.path.forEach((p, i) => (i ? ctx.lineTo(cx(p.x), cy(p.y)) : ctx.moveTo(cx(p.x), cy(p.y))));
+      drag.path.forEach((q, i) => (i ? ctx.lineTo(cx(q.x), cy(q.y)) : ctx.moveTo(cx(q.x), cy(q.y))));
       ctx.stroke();
-      const lp = drag.path[drag.path.length - 1];
-      ctx.fillStyle = 'rgba(242,169,59,0.9)'; ctx.beginPath(); ctx.arc(cx(lp.x), cy(lp.y), cell * 0.1, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -542,9 +621,9 @@ export default function createGame({ root, buzz = () => {} }) {
     if (!active) return;
     save.playedMs += dt;
     if (running && level) {
-      acc += dt;
+      acc += dt * speed;
       let steps = 0;
-      while (acc >= TICK_MS && steps++ < 8) { acc -= TICK_MS; step(); }
+      while (acc >= TICK_MS && steps++ < 16) { acc -= TICK_MS; step(); }
       updateMeter();
     }
     if (level) draw();

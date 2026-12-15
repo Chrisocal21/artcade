@@ -28,7 +28,7 @@ export const chapters = [
       },
       {
         id: '1-2', name: 'Smelt It',
-        hint: 'Ore goes in, ingots come out. Belt the ore into a Smelter, then on to OUT.',
+        hint: 'Smelters take ore in the back and push ingots out the front. Tap a Smelter to turn it.',
         w: 10, h: 6,
         sources: [{ x: 1, y: 3, item: 'ore', every: 8 }],
         delivery: { x: 8, y: 1, item: 'ingot' },
