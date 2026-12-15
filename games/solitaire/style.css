@@ -1,0 +1,27 @@
+.sol { position: absolute; inset: 0; isolation: isolate; background: radial-gradient(ellipse at 50% 35%, #2f7a4f 0%, #1d5636 60%, #123a24 100%); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; font-family: system-ui, sans-serif; }
+.sol-table { position: absolute; inset: 0 0 64px 0; }
+.sol-slot { position: absolute; left: 0; top: 0; border-radius: 9px; border: 2px solid rgba(255,255,255,.16); background: rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.2); font-size: 28px; box-sizing: border-box; }
+.sol-slot.stock-slot { cursor: pointer; color: rgba(255,255,255,.45); font-size: 40px; }
+.sol-card { position: absolute; left: 0; top: 0; border-radius: 9px; transition: transform .16s ease; will-change: transform; }
+.sol-card.dragging { transition: none; filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+.sol-face, .sol-back { position: absolute; inset: 0; border-radius: 9px; box-shadow: 0 1px 3px rgba(0,0,0,.35); box-sizing: border-box; }
+.sol-face { background: #fbf8f1; border: 1px solid #d9d2c3; color: #1d1f24; display: none; container-type: inline-size; }
+.sol-face.red { color: #c8302c; }
+.sol-back { background: repeating-linear-gradient(45deg, #6b4fa8 0 6px, #5a3f95 6px 12px); border: 3px solid #f3efe6; }
+.sol-card.up .sol-face { display: block; }
+.sol-card.up .sol-back { display: none; }
+.sol-c1, .sol-c2 { position: absolute; font-weight: 800; font-size: 22cqw; line-height: .95; display: flex; flex-direction: column; align-items: center; }
+.sol-c1 i, .sol-c2 i { font-style: normal; font-size: 18cqw; }
+.sol-c1 { top: 6%; left: 7%; }
+.sol-c2 { bottom: 6%; right: 7%; transform: rotate(180deg); }
+.sol-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 46cqw; font-weight: 700; }
+.sol-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: rgba(0,0,0,.22); }
+.sol-btn { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
+.sol-btn:active { background: rgba(255,255,255,.22); }
+.sol-btn.primary, .sol-finish { background: #f2a93b; color: #1a1408; }
+.sol-moves { margin-left: auto; color: rgba(255,255,255,.75); font-size: 15px; margin-right: 8px; }
+.sol-win { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+.sol-win[hidden] { display: none; }
+.sol-win-card { background: #1b1f2a; color: #fff; border-radius: 18px; padding: 28px 40px; text-align: center; }
+.sol-win-card h2 { margin: 0 0 6px; font-size: 30px; }
+.sol-win-card p { color: rgba(255,255,255,.7); margin: 0 0 18px; }
