@@ -1,0 +1,20 @@
+.mj { position: absolute; inset: 0; isolation: isolate; background: radial-gradient(ellipse at 50% 40%, #3d6b5e 0%, #24443b 65%, #172c26 100%); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; font-family: system-ui, sans-serif; }
+.mj-board { position: absolute; inset: 56px 0 64px 0; }
+.mj-tile { position: absolute; left: 0; top: 0; border-radius: 8px; background: #d8c9a3; box-shadow: var(--d) var(--d) 0 #9c8659, calc(var(--d) + 3px) calc(var(--d) + 4px) 8px rgba(0,0,0,.45); transition: transform .15s ease, filter .15s; }
+.mj-top { position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(160deg, #fffdf6 0%, #f1ead8 100%); border: 1px solid #c9b98f; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; }
+.mj-top svg { width: 100%; height: 100%; }
+.mj-tile:not(.free) .mj-top { filter: brightness(.9) saturate(.85); }
+.mj-tile.sel .mj-top { background: linear-gradient(160deg, #fff3c4 0%, #f7d97a 100%); border-color: #e0a92e; }
+.mj-tile.sel { filter: drop-shadow(0 0 6px rgba(242,169,59,.9)); }
+.mj-tile.hint .mj-top { background: linear-gradient(160deg, #e2f4ff 0%, #a9d8f5 100%); border-color: #4fa3d9; }
+.mj-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: rgba(0,0,0,.22); }
+.mj-btn { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
+.mj-btn:active { background: rgba(255,255,255,.22); }
+.mj-btn.primary { background: #f2a93b; color: #1a1408; }
+.mj-info { margin-left: auto; color: rgba(255,255,255,.75); font-size: 15px; margin-right: 8px; }
+.mj-msg { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9000; }
+.mj-msg[hidden] { display: none; }
+.mj-msg-card { background: #1b1f2a; color: #fff; border-radius: 18px; padding: 28px 40px; text-align: center; }
+.mj-msg-card h2 { margin: 0 0 6px; font-size: 30px; }
+.mj-msg-card p { color: rgba(255,255,255,.7); margin: 0 0 18px; }
+.mj-msg-btns { display: flex; gap: 10px; justify-content: center; }

@@ -5,6 +5,7 @@ export const categories = ['All', 'Puzzle', 'Builder', 'Tycoon', 'Quick play', '
 export const games = [
   { id: 'pocket-factory', name: 'Pocket Factory', tags: ['Puzzle', 'Builder'], icon: 'factory', color: '#f2a93b', banner: 'games/pocket-factory/art/banner.jpg', path: '../games/pocket-factory/game.js' },
   { id: 'solitaire', name: 'Solitaire', tags: ['Quick play'], icon: 'cards', color: '#c49be8', banner: 'art/solitaire.svg', path: '../games/solitaire/game.js' },
+  { id: 'mahjong', name: 'Mahjong', tags: ['Puzzle'], icon: 'grid', color: '#5fb3a1', banner: 'art/mahjong.svg', path: '../games/mahjong/game.js' },
   // Guest games: free open-source games, cleaned of ads and trackers. License kept in each folder.
   { id: 'puzzles', name: 'Puzzle Collection', tags: ['Puzzle'], icon: 'grid', color: '#7c9cf0', banner: 'art/banners/puzzles.jpg', path: '../games/guest-frame.js', guest: 'guest/puzzles/index.html', credit: 'Simon Tatham, HTML5 port by Mike Edmunds (MIT)' },
   { id: '2048', name: '2048', tags: ['Puzzle', 'Quick play'], icon: 'grid', color: '#edc22e', banner: 'art/banners/2048.jpg', path: '../games/guest-frame.js', guest: 'guest/2048/index.html', credit: 'Gabriele Cirulli (MIT)' },
