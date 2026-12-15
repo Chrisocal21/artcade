@@ -179,6 +179,7 @@ async function openGame(id) {
 
   const inst = mod.default({
     root: view.querySelector('#game-root'),
+    meta,
     settings: getSettings,
     buzz
   });
@@ -240,6 +241,33 @@ function showPauseMenu() {
   app.appendChild(overlay);
 }
 
+// ---------- Offline library ----------
+async function downloadAll(msg) {
+  const guests = games.filter((g) => g.guest);
+  try {
+    const cache = await caches.open('artcade-guests');
+    let done = 0, total = 0;
+    const lists = await Promise.all(guests.map(async (g) => {
+      const base = g.guest.slice(0, g.guest.lastIndexOf('/') + 1);
+      const files = await (await fetch(base + 'files.json', { cache: 'no-store' })).json();
+      total += files.length;
+      return files.map((f) => base + f);
+    }));
+    for (const list of lists) {
+      for (let i = 0; i < list.length; i += 12) {
+        const batch = list.slice(i, i + 12);
+        await cache.addAll(batch);
+        done += batch.length;
+        msg.textContent = `Downloading games: ${Math.round((done / total) * 100)}%`;
+      }
+    }
+    if (navigator.storage?.persist) await navigator.storage.persist();
+    msg.textContent = `All ${guests.length} guest games are ready for flight.`;
+  } catch {
+    msg.textContent = 'Download stopped. Connect to wifi and try again.';
+  }
+}
+
 // ---------- Settings ----------
 function openSettings() {
   const s = getSettings();
@@ -252,6 +280,11 @@ function openSettings() {
         </div>
         <label class="row"><span>Sound</span><input type="checkbox" class="switch" data-set="sound" ${s.sound ? 'checked' : ''}></label>
         <label class="row"><span>Haptics</span><input type="checkbox" class="switch" data-set="haptics" ${s.haptics ? 'checked' : ''}></label>
+        <div class="row-title">Offline library</div>
+        <p class="muted small">Download every game so the whole library works in airplane mode.</p>
+        <div class="row-buttons">
+          <button class="btn" data-act="download-all">${icons.plane}<span>Download all games</span></button>
+        </div>
         <div class="row-title">Backup</div>
         <p class="muted small">Saves live on this tablet. Export a backup before clearing browser data or switching devices.</p>
         <div class="row-buttons">
@@ -270,6 +303,7 @@ function openSettings() {
   overlay.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'close') { overlay.remove(); if (!active) renderHome(); }
+    if (act === 'download-all') downloadAll(msg);
     if (act === 'export') {
       const blob = new Blob([exportAll()], { type: 'application/json' });
       const a = document.createElement('a');

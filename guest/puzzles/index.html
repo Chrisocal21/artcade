@@ -1,0 +1,206 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Puzzles</title>
+    <!--[if lt IE 9]>
+    
+    <script>
+        // <template> is added to html5shiv post-3.6.2...
+        window.html5.elements += ' template';
+        html5.shivDocument(document);
+    </script>
+    <![endif]-->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="css/puzzles.css" rel="stylesheet">
+</head>
+<body class="index">
+<div class="container">
+
+    <header>
+        <h1>Puzzles</h1>
+        <span class="subtitle">from Simon Tatham's portable puzzle collection</span>
+    </header>
+    <div id="new-version" class="alert alert-block alert-info" style="display: none !important;" hidden>
+        <button type="button" class="close">&times;</button>
+        <h4 style="margin-bottom: 10px;">Updated site available</h4>
+        <p>More puzzles, better features, still completely free!<br>
+            Try the new version:
+            <span ><strong>puzzles.twistymaze.com</strong></span>.</p>
+    </div>
+
+    <section>
+        <p>Play in any <abbr title="IE8+, iOS 5+, Android 2.3+, Chrome, Firefox, Safari, others?">(semi-)modern</abbr>
+            web browser (even tablets and phones&mdash;no plugins required)</p>
+    </section>
+
+    <!--[if lt IE 9]>
+    <div class="alert alert-block alert-warning">
+        <h4>Note:</h4>
+        The puzzles may be quite slow to load in this version of Internet Explorer.
+        For a more enjoyable game, please consider upgrading to IE9 or later,
+        or switching to a browser like Chrome or Firefox.
+    </div>
+    <![endif]-->
+    <noscript>These puzzles are interactive games implemented in JavaScript.
+        To play them, you will need to enable JavaScript in your browser.</noscript>
+
+    <div id="puzzle_list"></div>
+
+    <section>
+        <h3>About this collection</h3>
+        <p>This is Mike Edmunds' <strong>incomplete</strong>
+            HTML5 adaptation of Simon Tatham's
+            <span >portable puzzles
+              collection</span>. <strong>It hasn't been updated since 2013.</strong></p>
+        <p>The original collection includes
+            <span >full rules</span>
+            and documentation for playing the puzzles.</p>
+        <p>My intent with this adaptation is to make the puzzles playable on tablets, phones,
+            and anywhere else you find a reasonable web browser.
+            (Though on slower devices, some puzzles may take a very long time to generate
+            new games at the more-complex levels.)
+            You can report any problems in this project's
+            <span >issue tracker</span>.</p>
+        <p>The <span >source code</span> for this project
+            is on GitHub. Both the original puzzles and this HTML5 adaptation are released
+            under the MIT License. See the LICENSE file in the source for more details.</p>
+    </section>
+</div>
+
+<template id="category_template">
+    <section>
+        <h2>{{NAME}}&hellip;</h2>
+        <!-- <p>{{DESCRIPTION}}</p> -->
+        <ul>
+            {{PUZZLES}}
+        </ul>
+    </section>
+</template>
+
+<template id="all_template">
+    <section>
+        <ul>
+            {{PUZZLES}}
+        </ul>
+    </section>
+</template>
+
+<template id="puzzle_template">
+    <li><a href="{{SLUG}}.html"><img alt="{{NAME}} screenshot" src="img/{{SLUG}}-ibase.png">
+        <h4>{{NAME}}</h4>
+        <p>{{DESCRIPTION}}</p>
+    </a></li>
+</template>
+
+<script src="js/lib/future.js"></script>
+<!--[if lt IE 9]>
+<script src="js/lib/jquery.min.js"></script>
+<![endif]-->
+<!--[if gte IE 9]><!-->
+<script src="js/lib/jquery.min.js"></script>
+<!--<![endif]-->
+<script>
+    jQuery(function($) {
+        var isCompatible = window.CSS && CSS.supports("selector(& .foo)")
+            && typeof Array.prototype.at === "function";
+        if (isCompatible) {
+            var $banner = $();
+            $banner.find('.close').on('click', function() {
+                $banner.hide();
+            });
+            $banner.show();
+        }
+    });
+</script>
+<script>
+    jQuery('noscript').hide(); // IE8
+    jQuery(function($) {
+        var puzzles = [
+            { slug: 'blackbox', name: 'Blackbox', category: 'Find the hidden', description: 'Find the hidden balls in the box by bouncing laser beams off them.' },
+            { slug: 'bridges', name: 'Bridges', category: 'Connect', description: 'Connect all the islands with a network of bridges.' },
+            { slug: 'cube', name: 'Cube', category: 'Clear the board', description: 'Pick up all the blue squares by rolling the cube over them.' },
+            { slug: 'dominosa', name: 'Dominosa', category: 'Fill the grid', description: 'Tile the rectangle with a full set of dominoes.' },
+            { slug: 'fifteen', name: 'Fifteen', category: 'Sort', description: 'Slide the tiles around to arrange them into order.' },
+            { slug: 'filling', name: 'Filling', category: 'Fill the grid', description: 'Mark every square with the area of its containing region.' },
+            { slug: 'flip', name: 'Flip', category: 'Clear the board', description: 'Flip groups of squares to light them all up at once.' },
+            { slug: 'galaxies', name: 'Galaxies', category: 'Fill the grid', description: 'Divide the grid into rotationally symmetric regions each centered on a dot.' },
+            { slug: 'guess', name: 'Guess', category: 'Find the hidden', description: 'Guess the hidden combination of colors.' },
+            { slug: 'inertia', name: 'Inertia', category: 'Find the path', description: 'Collect all the gems without running into any of the mines.' },
+            { slug: 'keen', name: 'Keen', category: 'Latin square', description: 'Complete the latin square in accordance with the arithmetic clues.' },
+            { slug: 'lightup', name: 'Light Up', category: 'Place', description: 'Place bulbs to light up all the squares.' },
+            { slug: 'loopy', name: 'Loopy', category: 'Find the path', description: 'Draw a single closed loop, given clues about number of adjacent edges.' },
+            { slug: 'magnets', name: 'Magnets', category: 'Fill the grid', description: 'Place magnets to satisfy the clues and avoid like poles touching.' },
+            { slug: 'map', name: 'Map', category: 'Place', description: 'Color the map so that adjacent regions are never the same color.' },
+            { slug: 'mines', name: 'Mines', category: 'Find the hidden', description: 'Find all the mines without treading on any of them.' },
+            { slug: 'net', name: 'Net', category: 'Connect', description: 'Rotate each tile to reassemble the network.' },
+            { slug: 'netslide', name: 'Netslide', category: 'Connect', description: 'Slide a row at a time to reassemble the network.' },
+            { slug: 'pattern', name: 'Pattern', category: 'Fill the grid', description: 'Fill in the pattern in the grid, given only the lengths of runs of black squares.' },
+            { slug: 'pearl', name: 'Pearl', category: 'Find the path', description: 'Draw a single closed loop, given clues about corner and straight squares.' },
+            { slug: 'pegs', name: 'Pegs', category: 'Clear the board', description: 'Jump pegs over each other to remove all but one.' },
+            { slug: 'range', name: 'Range', category: 'Place', description: 'Place black squares to limit the visible distance from each numbered cell.' },
+            { slug: 'rect', name: 'Rect', category: 'Fill the grid', description: 'Divide the grid into rectangles with areas equal to the numbers.' },
+            { slug: 'samegame', name: 'Same Game', category: 'Clear the board', description: 'Clear the grid by removing touching groups of the same color squares.' },
+            { slug: 'signpost', name: 'Signpost', category: 'Find the path', description: 'Connect the squares into a path following the arrows.' },
+            { slug: 'singles', name: 'Singles', category: 'Place', description: 'Black out the right set of duplicate numbers.' },
+            { slug: 'sixteen', name: 'Sixteen', category: 'Sort', description: 'Slide a row at a time to arrange the tiles into order.' },
+            { slug: 'slant', name: 'Slant', category: 'Place', description: 'Draw a maze of slanting lines that matches the clues.' },
+            { slug: 'solo', name: 'Solo', category: 'Latin square', description: 'Fill in the grid so that each row, column and square block contains one of every digit.' },
+            { slug: 'tents', name: 'Tents', category: 'Place', description: 'Place a tent next to each tree.' },
+            { slug: 'towers', name: 'Towers', category: 'Latin square', description: 'Complete the latin square of towers in accordance with the clues.' },
+            { slug: 'twiddle', name: 'Twiddle', category: 'Sort', description: 'Rotate the tiles around themselves to arrange them into order.' },
+            { slug: 'undead', name: 'Undead', category: 'Place', description: 'Place ghosts, vampires and zombies so that the right numbers of them can be seen in mirrors.' },
+            { slug: 'unequal', name: 'Unequal', category: 'Latin square', description: 'Complete the latin square in accordance with the &gt; signs.' },
+            { slug: 'unruly', name: 'Unruly', category: 'Fill the grid', description: 'Fill in the black and white grid to avoid runs of three.' },
+            { slug: 'untangle', name: 'Untangle', category: 'Sort', description: 'Reposition the points so that the lines do not cross.' }
+        ];
+
+        function substitute(str, substitutions) {
+            // Simple {{VARIABLE}} substitution.
+            // We control the input, so not worried about escaping, etc.
+            return str.replace(/{{(\w+)}}/g, function(match, p1) {
+                return substitutions[p1.toLowerCase()] || match;
+            });
+        }
+
+        var categorized = false,
+            puzzleTmpl = $('#puzzle_template').html(),
+            html = "";
+
+        if (categorized) {
+            var categoryTmpl = $('#category_template').html(),
+                categories = {};
+            puzzles.forEach(function(puzzle) {
+                var cat = puzzle.category;
+                categories[cat] = categories[cat] || [];
+                categories[cat].push(puzzle);
+            });
+
+            var categoryNames = Object.keys(categories).sort();
+            categoryNames.forEach(function(categoryName) {
+                var categoryPuzzles = categories[categoryName],
+                    puzzlesHtml = "";
+                categoryPuzzles.forEach(function(puzzle) {
+                    puzzlesHtml += substitute(puzzleTmpl, puzzle);
+                });
+                html += substitute(categoryTmpl, {
+                    'name': categoryName,
+                    'puzzles': puzzlesHtml
+                });
+            });
+        } else {
+            var allTmpl = $('#all_template').html(),
+                puzzlesHtml = "";
+            puzzles.forEach(function(puzzle) {
+                puzzlesHtml += substitute(puzzleTmpl, puzzle);
+            });
+            html += substitute(allTmpl, {
+                'puzzles': puzzlesHtml
+            });
+        }
+
+        $('#puzzle_list').html(html);
+
+    });
+</script>
+</body>

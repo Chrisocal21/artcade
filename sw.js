@@ -1,6 +1,7 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
-const VERSION = 'artcade-v12';
+const GUESTS = 'artcade-guests';   // downloaded guest games survive app updates
+const VERSION = 'artcade-v15';
 const FILES = [
   './',
   'index.html',
@@ -44,7 +45,12 @@ const FILES = [
   'art/dispatch.svg',
   'art/minesweeper.svg',
   'art/solitaire.svg',
-  'art/sketchpad.svg'
+  'art/sketchpad.svg',
+  'games/guest-frame.js',
+  'art/guest-puzzles.svg',
+  'art/guest-2048.svg',
+  'art/guest-hextris.svg',
+  'art/guest-adarkroom.svg'
 ];
 
 self.addEventListener('install', (e) => {
@@ -54,14 +60,22 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== GUESTS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request))
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+      // Anything from a guest game that loads while online is kept for offline play
+      if (res.ok && url.origin === location.origin && url.pathname.includes('/guest/')) {
+        const copy = res.clone();
+        caches.open(GUESTS).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }))
   );
 });
