@@ -1,6 +1,7 @@
 // Pocket Factory levels. Pure data: adding a level needs no code.
 // Ticks run 4 per second. "every" and "time" are in ticks (8 ticks = 2 seconds = 30 per minute).
-// goal and star3 are items per minute delivered at the OUT tile.
+// order: what the hub wants. rate = per minute to hold, total = how many to ship since Run. All lines at once.
+// bonus: the level's third star (time, rate, none, max, all). Stars: fill the order, stay at par, beat the bonus.
 // deposits: ore in the ground. The player builds a Miner on one; "every" is how often it digs (8 normal, 4 rich, 3 very rich).
 // par counts every piece the player places, Miners included.
 
@@ -28,7 +29,9 @@ export const chapters = [
         delivery: { x: 8, y: 3, item: 'ore' },
         walls: [[4, 1], [4, 2], [4, 3]],
         tools: ['miner', 'belt', 'erase'],
-        goal: 20, star3: 28, par: 10
+        order: [{ item: 'ore', rate: 20, total: 30 }],
+        bonus: { type: 'time', sec: 75 },
+        par: 10
       },
       {
         id: '1-2', name: 'Smelt It',
@@ -38,7 +41,9 @@ export const chapters = [
         delivery: { x: 8, y: 1, item: 'ingot' },
         walls: [[5, 2], [5, 3], [5, 4], [5, 5]],
         tools: ['miner', 'belt', 'smelter', 'erase'],
-        goal: 20, star3: 28, par: 9
+        order: [{ item: 'ingot', rate: 20, total: 40 }],
+        bonus: { type: 'rate', item: 'ingot', rate: 28 },
+        par: 9
       },
       {
         id: '1-3', name: 'Double Up',
@@ -48,7 +53,9 @@ export const chapters = [
         delivery: { x: 9, y: 3, item: 'ingot' },
         walls: [[5, 0], [5, 6]],
         tools: ['miner', 'belt', 'smelter', 'merger', 'erase'],
-        goal: 40, star3: 55, par: 14
+        order: [{ item: 'ingot', rate: 40, total: 60 }],
+        bonus: { type: 'none', piece: 'merger', note: 'the hub takes belts from any side' },
+        par: 14
       },
       {
         id: '1-4', name: 'Split Shift',
@@ -58,7 +65,9 @@ export const chapters = [
         delivery: { x: 8, y: 3, item: 'ingot' },
         walls: [[4, 3], [5, 3]],
         tools: ['miner', 'belt', 'splitter', 'merger', 'smelter', 'erase'],
-        goal: 44, star3: 56, par: 18
+        order: [{ item: 'ingot', rate: 44, total: 100 }],
+        bonus: { type: 'all', text: 'Only one Splitter and no Merger', parts: [{ type: 'max', piece: 'splitter', n: 1 }, { type: 'none', piece: 'merger' }] },
+        par: 18
       },
       {
         id: '1-5', name: 'Gear Up',
@@ -68,7 +77,9 @@ export const chapters = [
         delivery: { x: 9, y: 3, item: 'gear' },
         walls: [[5, 0], [5, 6], [7, 1], [7, 5]],
         tools: ['miner', 'belt', 'splitter', 'merger', 'smelter', 'press', 'erase'],
-        goal: 20, star3: 28, par: 17
+        order: [{ item: 'gear', rate: 20, total: 30 }],
+        bonus: { type: 'rate', item: 'gear', rate: 28 },
+        par: 17
       },
       {
         id: '1-6', name: 'Three Way',
@@ -78,7 +89,9 @@ export const chapters = [
         delivery: { x: 10, y: 3, item: 'ingot' },
         walls: [[7, 1], [7, 2], [7, 4], [7, 5]],
         tools: ['miner', 'belt', 'splitter', 'merger', 'smelter', 'erase'],
-        goal: 60, star3: 76, par: 21
+        order: [{ item: 'ingot', rate: 60, total: 150 }],
+        bonus: { type: 'time', sec: 150 },
+        par: 21
       },
       {
         id: '1-7', name: 'Detour',
@@ -88,7 +101,9 @@ export const chapters = [
         delivery: { x: 9, y: 1, item: 'ingot' },
         walls: [[5, 0], [5, 1], [5, 2], [5, 3], [5, 4], [5, 5]],
         tools: ['miner', 'belt', 'splitter', 'merger', 'smelter', 'erase'],
-        goal: 44, star3: 56, par: 19
+        order: [{ item: 'ingot', rate: 44, total: 100 }],
+        bonus: { type: 'rate', item: 'ingot', rate: 56 },
+        par: 19
       },
       {
         id: '1-8', name: 'Gear Works',
@@ -98,7 +113,9 @@ export const chapters = [
         delivery: { x: 12, y: 4, item: 'gear' },
         walls: [[9, 1], [9, 2], [9, 6], [9, 7]],
         tools: ['miner', 'belt', 'splitter', 'merger', 'smelter', 'press', 'erase'],
-        goal: 44, star3: 56, par: 31
+        order: [{ item: 'gear', rate: 44, total: 100 }],
+        bonus: { type: 'time', sec: 150 },
+        par: 31
       }
     ]
   }

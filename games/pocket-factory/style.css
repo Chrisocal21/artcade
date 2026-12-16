@@ -58,3 +58,10 @@
 .pf-bottom.crowded .pf-btn:not(.primary):not(#pf-speed) span { display: none; }
 .pf-hint.flash { color: #f2a93b; }
 .pf-result-title { font-size: 26px; font-weight: 800; } .pf-result-card p { margin: 0; }
+.pf-order { gap: 6px; max-width: 460px; }
+.pf-line { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 3px; font-size: 13px; font-weight: 600; }
+.pf-line-name { color: var(--muted); }
+.pf-line-val { font-variant-numeric: tabular-nums; }
+.pf-line-val b { font-size: 15px; }
+.pf-line .pf-bar { grid-column: 1 / -1; height: 6px; }
+.pf-bonus { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }

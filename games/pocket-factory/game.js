@@ -101,6 +101,33 @@ export default function createGame({ root, buzz = () => {} }) {
       b.addEventListener('click', () => { buzz(); openLevel(b.dataset.id); }));
   }
 
+  // ---------- Orders ----------
+  // A level's order sheet: rate lines to hold, plus an optional total to ship. Falls back to the old single goal.
+  const orderOf = (l) => l.order || [{ item: l.delivery.item, rate: l.goal }];
+  const wants = (type) => orderOf(level).some((o) => o.item === type);
+  const NAMES = { ore: 'Iron ore', ingot: 'Ingots', gear: 'Gears', coal: 'Coal', steel: 'Steel' };
+  const nm = (i) => NAMES[i] || ITEMS[i]?.name || i;
+
+  function bonusText(b) {
+    if (!b) return 'Reach the bonus';
+    if (b.type === 'time') return `Fill the order in ${b.sec >= 120 && b.sec % 60 === 0 ? b.sec / 60 + ' minutes' : b.sec + ' seconds'}`;
+    if (b.type === 'rate') return `Reach ${b.rate} ${nm(b.item).toLowerCase()}/min`;
+    if (b.type === 'none') return `No ${b.piece === 'merger' ? 'Merger' : b.piece === 'splitter' ? 'Splitter' : b.piece}${b.note ? ': ' + b.note : ''}`;
+    if (b.type === 'max') return b.text || `At most ${b.n} ${b.piece}`;
+    if (b.type === 'all') return b.text;
+    return b.text || 'Bonus';
+  }
+  function bonusMet(b) {
+    if (!b) return false;
+    const count = (t) => [...pieces.values()].filter((p) => p.t === t).length;
+    if (b.type === 'time') return sim.doneAt !== undefined && sim.doneAt / 4 <= b.sec;
+    if (b.type === 'rate') return (sim.bestBy[b.item] || 0) >= b.rate;
+    if (b.type === 'none') return count(b.piece) === 0;
+    if (b.type === 'max') return count(b.piece) <= b.n;
+    if (b.type === 'all') return b.parts.every(bonusMet);
+    return false;
+  }
+
   // ---------- Play screen ----------
   function openLevel(id) {
     running = false;
@@ -121,10 +148,7 @@ export default function createGame({ root, buzz = () => {} }) {
             <div class="eyebrow">Level ${level.id}</div>
             <div class="pf-h1">${level.name}</div>
           </div>
-          <div class="pf-meter">
-            <div class="pf-meter-top"><span id="pf-rate">Not running</span><span class="muted">Goal ${level.goal}/min</span></div>
-            <div class="pf-bar"><div class="pf-bar-fill" id="pf-fill"></div><div class="pf-bar-goal" style="left:${Math.min(100, (level.goal / level.star3) * 100 * 0.8)}%"></div></div>
-          </div>
+          <div class="pf-meter pf-order" id="pf-order"></div>
           <div class="pf-stars" id="pf-stars">${stars(save.progress[id]?.stars || 0)}</div>
         </div>
         <div class="pf-hint">${level.hint}</div>
@@ -144,8 +168,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
     els = {
       canvas: root.querySelector('#pf-canvas'),
-      rate: root.querySelector('#pf-rate'),
-      fill: root.querySelector('#pf-fill'),
+      order: root.querySelector('#pf-order'),
       stars: root.querySelector('#pf-stars'),
       count: root.querySelector('#pf-count'),
       run: root.querySelector('#pf-run'),
@@ -347,7 +370,7 @@ export default function createGame({ root, buzz = () => {} }) {
   // ---------- Simulation ----------
   function resetSim() {
     for (const p of pieces.values()) { delete p.item; p.buf = 0; p.prog = 0; p.out = null; p.hold = null; p.rr = 0; }
-    sim = { tick: 0, deliveries: [], hold: 0, best: 0, wrongAt: -99 };
+    sim = { tick: 0, deliveries: [], hold: 0, best: 0, bestBy: {}, shipped: {}, wrongAt: -99 };
   }
 
   function startSim() {
@@ -366,7 +389,7 @@ export default function createGame({ root, buzz = () => {} }) {
   }
 
   function deliver(type) {
-    if (type === level.delivery.item) sim.deliveries.push(sim.tick);
+    if (wants(type)) { sim.deliveries.push({ t: sim.tick, type }); sim.shipped[type] = (sim.shipped[type] || 0) + 1; }
     else sim.wrongAt = sim.tick;
   }
 
@@ -475,26 +498,41 @@ export default function createGame({ root, buzz = () => {} }) {
     }
 
     // 4. Rate and goal
-    while (s.deliveries.length && s.deliveries[0] <= s.tick - WINDOW) s.deliveries.shift();
+    while (s.deliveries.length && s.deliveries[0].t <= s.tick - WINDOW) s.deliveries.shift();
     if (s.tick >= WINDOW) {
-      const rate = currentRate();
-      s.best = Math.max(s.best, rate);
-      s.hold = rate >= level.goal ? s.hold + 1 : 0;
-      if (s.hold >= HOLD) award();
+      let allRates = true;
+      for (const o of orderOf(level)) {
+        const r = rateOf(o.item);
+        s.bestBy[o.item] = Math.max(s.bestBy[o.item] || 0, r);
+        if (o.rate && r < o.rate) allRates = false;
+      }
+      s.best = Math.max(s.best, rateOf(orderOf(level)[0].item));
+      s.hold = allRates ? s.hold + 1 : 0;
+      const totalsMet = orderOf(level).every((o) => !o.total || (s.shipped[o.item] || 0) >= o.total);
+      if (s.hold >= HOLD && totalsMet) {
+        if (s.doneAt === undefined) s.doneAt = s.tick;
+        award();
+      }
     }
   }
 
-  function currentRate() {
+  function rateOf(item) {
     if (!sim || sim.tick < WINDOW) return null;
-    return Math.round(sim.deliveries.length * (240 / WINDOW));
+    return Math.round(sim.deliveries.filter((d) => d.type === item).length * (240 / WINDOW));
   }
+  const currentRate = () => rateOf(orderOf(level)[0].item);
 
   function award() {
-    const n = 1 + (pieces.size <= level.par ? 1 : 0) + (sim.best >= level.star3 ? 1 : 0);
-    const prev = save.progress[level.id]?.stars || 0;
-    if (n > prev) {
-      save.progress[level.id] = { stars: n };
-      els.stars.innerHTML = stars(n);
+    // Each star is earned on its own and kept, so a lean build and a clever build can both count
+    const now = [true, pieces.size <= level.par, bonusMet(level.bonus)];
+    const old = save.progress[level.id] || {};
+    const had = old.got || [!!old.stars, false, false];
+    const got = now.map((v, i) => v || had[i]);
+    const n = got.filter(Boolean).length;
+    const prev = old.stars || 0;
+    if (n > prev || got.some((v, i) => v && !had[i])) {
+      save.progress[level.id] = { stars: Math.max(n, prev), got };
+      els.stars.innerHTML = stars(Math.max(n, prev));
     }
     if (!resultShown || n > prev) {
       resultShown = true;
@@ -503,15 +541,16 @@ export default function createGame({ root, buzz = () => {} }) {
   }
 
   function showResult(n) {
+    const kept = save.progress[level.id]?.got || [];
     const hasNext = !!allLevels[allLevels.indexOf(level) + 1];
     els.result.innerHTML = `
       <div class="pf-result-card">
         <div class="eyebrow">Level ${level.id} cleared</div>
         <div class="pf-result-stars">${stars(n, 44)}</div>
         <ul class="pf-checks">
-          <li class="on">${IC.star(true, 18)}<span>Hit ${level.goal} per minute</span></li>
-          <li class="${pieces.size <= level.par ? 'on' : ''}">${IC.star(pieces.size <= level.par, 18)}<span>Use ${level.par} pieces or fewer (you used ${pieces.size})</span></li>
-          <li class="${sim.best >= level.star3 ? 'on' : ''}">${IC.star(sim.best >= level.star3, 18)}<span>Reach ${level.star3} per minute (best ${sim.best})</span></li>
+          <li class="on">${IC.star(true, 18)}<span>Fill the order</span></li>
+          <li class="${pieces.size <= level.par || kept[1] ? 'on' : ''}">${IC.star(pieces.size <= level.par || kept[1], 18)}<span>Use ${level.par} pieces or fewer (you used ${pieces.size})${pieces.size > level.par && kept[1] ? ' (earned before)' : ''}</span></li>
+          <li class="${bonusMet(level.bonus) || kept[2] ? 'on' : ''}">${IC.star(bonusMet(level.bonus) || kept[2], 18)}<span>${bonusText(level.bonus)}${!bonusMet(level.bonus) && kept[2] ? ' (earned before)' : ''}${level.bonus?.type === 'time' ? ` (took ${Math.round(sim.doneAt / 4)}s)` : level.bonus?.type === 'rate' ? ` (best ${sim.bestBy[level.bonus.item] || 0})` : ''}</span></li>
         </ul>
         <div class="pf-result-btns">
           <button class="pf-btn" data-act="keep">Keep tuning</button>
@@ -522,15 +561,25 @@ export default function createGame({ root, buzz = () => {} }) {
     buzz(30);
   }
 
+  // Order sheet: one row per line, filling as the factory runs
   function updateMeter() {
-    if (!els.rate) return;
-    const rate = currentRate();
-    if (!running) els.rate.textContent = 'Not running';
-    else if (rate === null) els.rate.textContent = 'Measuring...';
-    else els.rate.innerHTML = `<b>${rate}</b>/min`;
-    const pct = rate ? Math.min(100, (rate / level.star3) * 80) : 0;
-    els.fill.style.width = `${pct}%`;
-    els.fill.classList.toggle('ok', rate !== null && rate >= level.goal);
+    if (!els.order) return;
+    const rows = [];
+    for (const o of orderOf(level)) {
+      if (o.rate) {
+        const r = running ? rateOf(o.item) : null;
+        const pct = r ? Math.min(100, (r / o.rate) * 100) : 0;
+        const label = !running ? '' : r === null ? 'measuring' : `<b>${r}</b>`;
+        rows.push(`<div class="pf-line"><span class="pf-line-name">${nm(o.item)}</span><span class="pf-line-val">${label}${label ? ' / ' : ''}${o.rate}/min</span><div class="pf-bar"><div class="pf-bar-fill ${r !== null && r >= o.rate ? 'ok' : ''}" style="width:${pct}%"></div></div></div>`);
+      }
+      if (o.total) {
+        const n = sim ? sim.shipped[o.item] || 0 : 0;
+        const pct = Math.min(100, (n / o.total) * 100);
+        rows.push(`<div class="pf-line"><span class="pf-line-name">Ship ${nm(o.item).toLowerCase()}</span><span class="pf-line-val">${running ? `<b>${Math.min(n, o.total)}</b> / ` : ''}${o.total}</span><div class="pf-bar"><div class="pf-bar-fill ${n >= o.total ? 'ok' : ''}" style="width:${pct}%"></div></div></div>`);
+      }
+    }
+    if (level.bonus) rows.push(`<div class="pf-bonus">${IC.star(!!(save.progress[level.id]?.got || [])[2], 13)}<span>Bonus: ${bonusText(level.bonus)}</span></div>`);
+    els.order.innerHTML = rows.join('');
   }
 
   // ---------- Drawing ----------
@@ -727,7 +776,7 @@ export default function createGame({ root, buzz = () => {} }) {
     const wrong = sim && sim.tick - sim.wrongAt < 4;
     if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
     // badge showing what this drop-off wants
-    const want = level.delivery.item;
+    const want = orderOf(level)[0].item;
     if (want !== 'ingot' && ok(want)) {
       const bx = cx(level.delivery.x) + cell * 0.28, by = cy(level.delivery.y) - cell * 0.28;
       ctx.fillStyle = 'rgba(16,18,24,0.85)'; ctx.beginPath(); ctx.arc(bx, by, cell * 0.2, 0, 7); ctx.fill();
