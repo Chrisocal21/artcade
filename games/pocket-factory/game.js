@@ -43,7 +43,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let history = [];          // previous layouts for Undo
 
   // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
-  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub'];
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner'];
   const img = {};
   SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
   const floorImg = new Image();
@@ -712,8 +712,17 @@ export default function createGame({ root, buzz = () => {} }) {
     // Miners sit on their deposits
     for (const p of pieces.values()) {
       if (p.t !== 'miner') continue;
-      if (ok('miner')) sprite(ctx, 'miner', cx(p.x), cy(p.y), cell, p.d);
-      else drawMinerStandIn(ctx, cx(p.x), cy(p.y), cell, p.d, depositAt(p.x, p.y));
+      const dep = depositAt(p.x, p.y);
+      if (ok('miner')) {
+        sprite(ctx, 'miner', cx(p.x), cy(p.y), cell, p.d);
+        // small badge for what it digs, so coal and ore Miners read apart
+        if (dep && ok(dep.item)) {
+          const bx = cx(p.x) - cell * 0.3, by = cy(p.y) - cell * 0.3;
+          ctx.fillStyle = 'rgba(60,64,72,0.92)'; ctx.beginPath(); ctx.arc(bx, by, cell * 0.15, 0, 7); ctx.fill();
+          ctx.strokeStyle = '#f2a93b'; ctx.lineWidth = Math.max(1.5, cell * 0.022); ctx.stroke();
+          sprite(ctx, dep.item, bx, by, cell, 0, false, 0.46);
+        }
+      } else drawMinerStandIn(ctx, cx(p.x), cy(p.y), cell, p.d, dep);
     }
     const wrong = sim && sim.tick - sim.wrongAt < 4;
     if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);

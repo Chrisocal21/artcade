@@ -1,7 +1,7 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
 const GUESTS = 'artcade-guests';   // downloaded guest games survive app updates
-const VERSION = 'artcade-v37';
+const VERSION = 'artcade-v38';
 const FILES = [
   './',
   'index.html',
@@ -36,6 +36,7 @@ const FILES = [
   'games/pocket-factory/art/gear.png',
   'games/pocket-factory/art/mergerhub.png',
   'games/pocket-factory/art/splitterhub.png',
+  'games/pocket-factory/art/miner.png',
   'games/pocket-factory/art/floor.jpg',
   'games/pocket-factory/art/banner.jpg',
   'icons/icon.svg',
