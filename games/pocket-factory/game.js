@@ -13,6 +13,7 @@ const IC = {
   belt: svg('<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M8 10l2 2-2 2M13 10l2 2-2 2"/>'),
   smelter: svg('<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M9 6V3M15 6V3"/><path d="M8 14h8"/>'),
   splitter: svg('<path d="M3 12h7"/><path d="M10 12l4-5h6M10 12l4 5h6"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>'),
+  merger: svg('<path d="M3 6h5l4 6M3 18h5l4-6M3 12h9"/><path d="M12 12h9M17 9l3 3-3 3"/>'),
   press: svg('<circle cx="9" cy="10" r="4"/><circle cx="16" cy="15" r="3"/><path d="M9 3v2M9 15v2M2 10h2M14 10h2"/>'),
   erase: svg('<path d="M4 15l8-8 7 7-5 5H8z"/><path d="M14 20h6"/>'),
   run: svg('<path d="M7 5l12 7-12 7z"/>'),
@@ -129,7 +130,7 @@ export default function createGame({ root, buzz = () => {} }) {
         <div class="pf-stage"><canvas class="pf-canvas" id="pf-canvas"></canvas></div>
         <div class="pf-bottom ${level.tools.length > 4 ? 'crowded' : ''}">
           <div class="pf-tools">
-            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : t === 'splitter' ? 'Splitter' : MACHINES[t].name}</span></button>`).join('')}
+            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t].name}</span></button>`).join('')}
           </div>
           <div class="pf-count" id="pf-count"></div>
           <button class="pf-btn" data-act="undo" id="pf-undo">${IC.undo}<span>Undo</span></button>
@@ -239,7 +240,7 @@ export default function createGame({ root, buzz = () => {} }) {
     const p = cellAt(e);
     if (!inside(p.x, p.y)) return;
     if (tool === 'erase') { drag = { erase: true }; erase(p); return; }
-    if (MACHINES[tool] || tool === 'splitter') { placeMachine(p); return; }
+    if (MACHINES[tool] || tool === 'splitter' || tool === 'merger') { placeMachine(p); return; }
     drag = { path: [p] };
     draw();
   }
@@ -346,9 +347,16 @@ export default function createGame({ root, buzz = () => {} }) {
     if (!t) return false;
     const fromBack = x === t.x - DX[t.d] && y === t.y - DY[t.d];
     if (t.t === 'belt') {
-      const pointsBack = t.x + DX[t.d] === x && t.y + DY[t.d] === y;
-      if (t.item || pointsBack) return false;
+      if (t.item) return false;
+      const side = DX.findIndex((v, j) => v === x - t.x && DY[j] === y - t.y);
+      if (side !== feedSide(t)) return false;
       t.item = { type, px: x, py: y };
+      return true;
+    }
+    if (t.t === 'merger') {
+      const fromFront = x === t.x + DX[t.d] && y === t.y + DY[t.d];
+      if (fromFront || t.hold) return false;
+      t.hold = { type };
       return true;
     }
     if (t.t === 'splitter') {
@@ -359,6 +367,15 @@ export default function createGame({ root, buzz = () => {} }) {
     const m = MACHINES[t.t];
     if (m && fromBack && type === m.input && t.buf < m.need * 2) { t.buf++; return true; }
     return false;
+  }
+
+  // The one side a belt takes items from: straight from behind, else a single corner.
+  // Two lines hitting one belt jam; joining lines needs a Merger.
+  function feedSide(p) {
+    const ins = inputsOf(p);
+    const back = (p.d + 2) % 4;
+    if (ins.includes(back)) return back;
+    return ins.length === 1 ? ins[0] : -1;
   }
 
   // A splitter's outputs, in turn order: front, then its two sides
@@ -381,7 +398,7 @@ export default function createGame({ root, buzz = () => {} }) {
         const t = pieces.get(key(tx, ty));
         if (!t) continue;
         if (t.t === 'belt') {
-          if (!t.item) { t.item = b.item; t.item.px = b.x; t.item.py = b.y; moved.add(t.item); b.item = null; changed = true; }
+          if (!t.item && feedSide(t) === (b.d + 2) % 4) { t.item = b.item; t.item.px = b.x; t.item.py = b.y; moved.add(t.item); b.item = null; changed = true; }
         } else {
           // machines and splitters take input only from the back
           const type = b.item.type;
@@ -412,6 +429,11 @@ export default function createGame({ root, buzz = () => {} }) {
       }
     }
 
+    // 2c. Mergers send what they hold out the front
+    for (const p of pieces.values()) {
+      if (p.t === 'merger' && p.hold && pushTo(p.x, p.y, p.d, p.hold.type)) p.hold = null;
+    }
+
     // 3. Sources emit
     for (const src of level.sources) {
       if (s.tick % src.every !== 0) continue;
@@ -420,8 +442,7 @@ export default function createGame({ root, buzz = () => {} }) {
         const p = pieces.get(key(x, y));
         if (!p) continue;
         if (p.t === 'belt') {
-          const intoSource = p.x + DX[p.d] === src.x && p.y + DY[p.d] === src.y;
-          if (!intoSource && !p.item) { p.item = { type: src.item, px: src.x, py: src.y }; break; }
+          if (pushTo(src.x, src.y, d, src.item)) break;
         } else if (pushTo(src.x, src.y, d, src.item)) break;
       }
     }
@@ -496,6 +517,7 @@ export default function createGame({ root, buzz = () => {} }) {
       const nx = p.x + DX[s], ny = p.y + DY[s];
       const n = pieces.get(key(nx, ny));
       if (n && n.x + DX[n.d] === p.x && n.y + DY[n.d] === p.y) { out.push(s); continue; }
+      if (n && n.t === 'splitter' && [(n.d + 1) % 4, (n.d + 3) % 4].some((k) => n.x + DX[k] === p.x && n.y + DY[k] === p.y)) { out.push(s); continue; }
       if (sourceAt(nx, ny)) out.push(s);
     }
     return out;
@@ -521,8 +543,8 @@ export default function createGame({ root, buzz = () => {} }) {
   // Pick the right connection piece. Art convention: output RIGHT, back = LEFT,
   // side "B" = BOTTOM (d+1), side "T" = TOP (d+3).
   function drawBelt(ctx, p, cx, cy, cell) {
-    const ins = new Set(inputsOf(p));
-    const back = ins.has((p.d + 2) % 4), sB = ins.has((p.d + 1) % 4), sT = ins.has((p.d + 3) % 4);
+    const fs = feedSide(p);
+    const back = fs === (p.d + 2) % 4, sB = fs === (p.d + 1) % 4, sT = fs === (p.d + 3) % 4;
     if (!ok('belt')) { ctx.fillStyle = '#1d1d1f'; ctx.fillRect(cx - cell / 2, cy - cell * 0.2, cell, cell * 0.4); return; }
     const d = p.d;
     if (sB && sT) sprite(ctx, back ? 'fullmerge' : 'sidemerge', cx, cy, cell, d);
@@ -622,6 +644,23 @@ export default function createGame({ root, buzz = () => {} }) {
       ctx.fillStyle = 'rgba(10,12,18,0.7)'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill();
       if (p.prog) { ctx.fillStyle = '#f2a93b'; rr(ctx, sx, sy, cell * 0.6 * (p.prog / m.time), cell * 0.07, cell * 0.035); ctx.fill(); }
       else if (p.out) { ctx.fillStyle = '#8fd6a4'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill(); }
+    }
+
+    // Mergers
+    for (const p of pieces.values()) {
+      if (p.t !== 'merger') continue;
+      if (ok('merger')) sprite(ctx, 'merger', cx(p.x), cy(p.y), cell, p.d);
+      else { ctx.fillStyle = '#6b6f78'; rr(ctx, cx(p.x) - cell * 0.4, cy(p.y) - cell * 0.4, cell * 0.8, cell * 0.8, 8); ctx.fill(); }
+      if (p.hold && ok(p.hold.type)) sprite(ctx, p.hold.type, cx(p.x), cy(p.y), cell, p.d, false, 0.8);
+    }
+
+    // Belts where two lines crash together: they need a Merger
+    for (const p of pieces.values()) {
+      if (p.t !== 'belt' || inputsOf(p).length < 2) continue;
+      const wx = cx(p.x), wy = cy(p.y) - cell * 0.3;
+      ctx.fillStyle = '#e05f5f'; ctx.beginPath(); ctx.arc(wx, wy, cell * 0.13, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(cell * 0.2)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', wx, wy + 1);
     }
 
     // Direction hints while building

@@ -40,12 +40,12 @@ export const chapters = [
       },
       {
         id: '1-3', name: 'Double Up',
-        hint: 'One Smelter makes 30 a minute. You need 40.',
+        hint: 'One Smelter makes 30 a minute. You need 40. Belts cannot join on their own: a Merger takes lines in its back and sides and sends them out the front.',
         w: 11, h: 7,
         sources: [{ x: 1, y: 1, item: 'ore', every: 8 }, { x: 1, y: 5, item: 'ore', every: 8 }],
         delivery: { x: 9, y: 3, item: 'ingot' },
         walls: [[5, 0], [5, 6]],
-        tools: ['belt', 'smelter', 'erase'],
+        tools: ['belt', 'smelter', 'merger', 'erase'],
         goal: 40, star3: 55, par: 12
       },
       {
@@ -55,7 +55,7 @@ export const chapters = [
         sources: [{ x: 1, y: 3, item: 'ore', every: 4 }],
         delivery: { x: 8, y: 3, item: 'ingot' },
         walls: [[4, 3], [5, 3]],
-        tools: ['belt', 'splitter', 'smelter', 'erase'],
+        tools: ['belt', 'splitter', 'merger', 'smelter', 'erase'],
         goal: 44, star3: 56, par: 17
       },
       {
@@ -65,7 +65,7 @@ export const chapters = [
         sources: [{ x: 1, y: 3, item: 'ore', every: 4 }],
         delivery: { x: 9, y: 3, item: 'gear' },
         walls: [[5, 0], [5, 6], [7, 1], [7, 5]],
-        tools: ['belt', 'splitter', 'smelter', 'press', 'erase'],
+        tools: ['belt', 'splitter', 'merger', 'smelter', 'press', 'erase'],
         goal: 20, star3: 28, par: 16
       },
       {
@@ -75,7 +75,7 @@ export const chapters = [
         sources: [{ x: 1, y: 3, item: 'ore', every: 3 }],
         delivery: { x: 10, y: 3, item: 'ingot' },
         walls: [[7, 1], [7, 2], [7, 4], [7, 5]],
-        tools: ['belt', 'splitter', 'smelter', 'erase'],
+        tools: ['belt', 'splitter', 'merger', 'smelter', 'erase'],
         goal: 60, star3: 76, par: 20
       },
       {
@@ -85,7 +85,7 @@ export const chapters = [
         sources: [{ x: 1, y: 6, item: 'ore', every: 4 }],
         delivery: { x: 9, y: 1, item: 'ingot' },
         walls: [[5, 0], [5, 1], [5, 2], [5, 3], [5, 4], [5, 5]],
-        tools: ['belt', 'splitter', 'smelter', 'erase'],
+        tools: ['belt', 'splitter', 'merger', 'smelter', 'erase'],
         goal: 44, star3: 56, par: 18
       },
       {
@@ -95,7 +95,7 @@ export const chapters = [
         sources: [{ x: 1, y: 2, item: 'ore', every: 4 }, { x: 1, y: 6, item: 'ore', every: 4 }],
         delivery: { x: 12, y: 4, item: 'gear' },
         walls: [[9, 1], [9, 2], [9, 6], [9, 7]],
-        tools: ['belt', 'splitter', 'smelter', 'press', 'erase'],
+        tools: ['belt', 'splitter', 'merger', 'smelter', 'press', 'erase'],
         goal: 44, star3: 56, par: 29
       }
     ]
