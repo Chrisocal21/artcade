@@ -544,7 +544,12 @@ export default function createGame({ root, buzz = () => {} }) {
   // side "B" = BOTTOM (d+1), side "T" = TOP (d+3).
   function drawBelt(ctx, p, cx, cy, cell) {
     const fs = feedSide(p);
-    const back = fs === (p.d + 2) % 4, sB = fs === (p.d + 1) % 4, sT = fs === (p.d + 3) % 4;
+    p.straight = !(fs === (p.d + 1) % 4 || fs === (p.d + 3) % 4);
+    beltArt(ctx, p, cx, cy, cell, fs === (p.d + 2) % 4, fs === (p.d + 1) % 4, fs === (p.d + 3) % 4, true);
+  }
+
+  // Belt piece for a tile whose inputs are back / bottom side / top side
+  function beltArt(ctx, p, cx, cy, cell, back, sB, sT, endcap) {
     if (!ok('belt')) { ctx.fillStyle = '#1d1d1f'; ctx.fillRect(cx - cell / 2, cy - cell * 0.2, cell, cell * 0.4); return; }
     const d = p.d;
     if (sB && sT) sprite(ctx, back ? 'fullmerge' : 'sidemerge', cx, cy, cell, d);
@@ -552,8 +557,33 @@ export default function createGame({ root, buzz = () => {} }) {
     else if (back && sT) sprite(ctx, 'tee', cx, cy, cell, d, true);
     else if (sB) sprite(ctx, 'corner', cx, cy, cell, (d + 3) % 4);
     else if (sT) sprite(ctx, 'corner', cx, cy, cell, (d + 1) % 4, true);
-    else if (!hasReceiver(p) && ok('endcap')) sprite(ctx, 'endcap', cx, cy, cell, d);
+    else if (endcap && !hasReceiver(p) && ok('endcap')) sprite(ctx, 'endcap', cx, cy, cell, d);
     else sprite(ctx, 'belt', cx, cy, cell, d);
+  }
+
+  // Merger hub, drawn in code until ChatGPT's art is in
+  function drawHub(ctx, x, y, cell, d) {
+    if (ok('mergerhub')) { sprite(ctx, 'mergerhub', x, y, cell, d); return; }
+    const h = cell * 0.62, r = cell * 0.1;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate((d * Math.PI) / 2);
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = cell * 0.08; ctx.shadowOffsetY = cell * 0.03;
+    const g = ctx.createLinearGradient(-h / 2, -h / 2, h / 2, h / 2);
+    g.addColorStop(0, '#8a8580'); g.addColorStop(0.5, '#6a6560'); g.addColorStop(1, '#4b4743');
+    ctx.fillStyle = g; rr(ctx, -h / 2, -h / 2, h, h, r); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#2f2c29'; ctx.lineWidth = Math.max(1.5, cell * 0.02); ctx.stroke();
+    ctx.fillStyle = '#3a3633'; rr(ctx, -h * 0.36, -h * 0.36, h * 0.72, h * 0.72, r * 0.6); ctx.fill();
+    // copper rivets
+    ctx.fillStyle = '#b87333';
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(a * h * 0.4, b * h * 0.4, cell * 0.028, 0, 7); ctx.fill(); }
+    // flow arrow toward the output
+    ctx.strokeStyle = '#f2a93b'; ctx.lineWidth = Math.max(2.5, cell * 0.045); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-h * 0.18, -h * 0.2); ctx.lineTo(h * 0.08, 0); ctx.lineTo(-h * 0.18, h * 0.2); ctx.stroke();
+    // amber light
+    ctx.fillStyle = '#ffd27a'; ctx.shadowColor = '#f2a93b'; ctx.shadowBlur = cell * 0.12;
+    ctx.beginPath(); ctx.arc(h * 0.22, 0, cell * 0.035, 0, 7); ctx.fill();
+    ctx.restore();
   }
 
   function draw() {
@@ -649,8 +679,10 @@ export default function createGame({ root, buzz = () => {} }) {
     // Mergers
     for (const p of pieces.values()) {
       if (p.t !== 'merger') continue;
-      if (ok('merger')) sprite(ctx, 'merger', cx(p.x), cy(p.y), cell, p.d);
-      else { ctx.fillStyle = '#6b6f78'; rr(ctx, cx(p.x) - cell * 0.4, cy(p.y) - cell * 0.4, cell * 0.8, cell * 0.8, 8); ctx.fill(); }
+      // belts underneath so every feeding line visibly plugs in
+      const ins = new Set(inputsOf(p));
+      beltArt(ctx, p, cx(p.x), cy(p.y), cell, ins.has((p.d + 2) % 4) || ins.size === 0, ins.has((p.d + 1) % 4), ins.has((p.d + 3) % 4), false);
+      drawHub(ctx, cx(p.x), cy(p.y), cell, p.d);
       if (p.hold && ok(p.hold.type)) sprite(ctx, p.hold.type, cx(p.x), cy(p.y), cell, p.d, false, 0.8);
     }
 
@@ -667,7 +699,7 @@ export default function createGame({ root, buzz = () => {} }) {
     if (!running) {
       ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = Math.max(2, cell * 0.04); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       for (const p of pieces.values()) {
-        if (p.t !== 'belt') continue;
+        if (p.t !== 'belt' || !p.straight) continue;   // corners curve, so a straight arrow would mislead
         ctx.save(); ctx.translate(cx(p.x), cy(p.y)); ctx.rotate((p.d * Math.PI) / 2);
         ctx.beginPath(); ctx.moveTo(-cell * 0.05, -cell * 0.08); ctx.lineTo(cell * 0.05, 0); ctx.lineTo(-cell * 0.05, cell * 0.08); ctx.stroke();
         ctx.restore();
