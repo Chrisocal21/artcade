@@ -13,6 +13,7 @@ const IC = {
   belt: svg('<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M8 10l2 2-2 2M13 10l2 2-2 2"/>'),
   smelter: svg('<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M9 6V3M15 6V3"/><path d="M8 14h8"/>'),
   splitter: svg('<path d="M3 12h7"/><path d="M10 12l4-5h6M10 12l4 5h6"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>'),
+  miner: svg('<path d="M4 20h16"/><path d="M7 20V9h10v11"/><path d="M12 9V4M9 4h6"/><path d="M10 14l2 3 2-3"/>'),
   merger: svg('<path d="M3 6h5l4 6M3 18h5l4-6M3 12h9"/><path d="M12 12h9M17 9l3 3-3 3"/>'),
   press: svg('<circle cx="9" cy="10" r="4"/><circle cx="16" cy="15" r="3"/><path d="M9 3v2M9 15v2M2 10h2M14 10h2"/>'),
   erase: svg('<path d="M4 15l8-8 7 7-5 5H8z"/><path d="M14 20h6"/>'),
@@ -57,10 +58,10 @@ export default function createGame({ root, buzz = () => {} }) {
 
   const key = (x, y) => `${x},${y}`;
   const isWall = (x, y) => level.walls.some(([wx, wy]) => wx === x && wy === y);
-  const sourceAt = (x, y) => level.sources.find((s) => s.x === x && s.y === y);
+  const depositAt = (x, y) => level.deposits.find((s) => s.x === x && s.y === y);
   const isDelivery = (x, y) => level.delivery.x === x && level.delivery.y === y;
   const inside = (x, y) => x >= 0 && y >= 0 && x < level.w && y < level.h;
-  const fixed = (x, y) => !inside(x, y) || isWall(x, y) || sourceAt(x, y) || isDelivery(x, y);
+  const fixed = (x, y) => !inside(x, y) || isWall(x, y) || isDelivery(x, y);
   const totalStars = () => Object.values(save.progress).reduce((n, p) => n + (p.stars || 0), 0);
   const unlocked = (i) => i === 0 || (save.progress[allLevels[i - 1].id]?.stars || 0) > 0;
 
@@ -109,7 +110,7 @@ export default function createGame({ root, buzz = () => {} }) {
     pieces = new Map();
     (save.layouts[id] || []).forEach((p) => pieces.set(key(p.x, p.y), { ...p }));
     history = [];
-    tool = level.tools[0];
+    tool = level.tools.includes('belt') ? 'belt' : level.tools[0];
     resultShown = (save.progress[id]?.stars || 0) > 0;
 
     root.innerHTML = `
@@ -130,7 +131,7 @@ export default function createGame({ root, buzz = () => {} }) {
         <div class="pf-stage"><canvas class="pf-canvas" id="pf-canvas"></canvas></div>
         <div class="pf-bottom ${level.tools.length > 4 ? 'crowded' : ''}">
           <div class="pf-tools">
-            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t].name}</span></button>`).join('')}
+            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : t === 'splitter' ? 'Splitter' : t === 'miner' ? 'Miner' : t === 'merger' ? 'Merger' : MACHINES[t].name}</span></button>`).join('')}
           </div>
           <div class="pf-count" id="pf-count"></div>
           <button class="pf-btn" data-act="undo" id="pf-undo">${IC.undo}<span>Undo</span></button>
@@ -151,6 +152,20 @@ export default function createGame({ root, buzz = () => {} }) {
       result: root.querySelector('#pf-result')
     };
     els.ctx = els.canvas.getContext('2d');
+    els.hint = root.querySelector('.pf-hint');
+
+    // Replaying a cleared level: keep the old build or start from bare ground
+    if (pieces.size && resultShown) {
+      els.result.innerHTML = `<div class="pf-result-card">
+          <div class="eyebrow">Level ${level.id}</div>
+          <div class="pf-result-title">You cleared this one</div>
+          <p class="muted">Keep your factory, or start again from bare ground?</p>
+          <div class="pf-result-btns">
+            <button class="pf-btn" data-act="fresh">Start fresh</button>
+            <button class="pf-btn primary" data-act="keep">Keep my build</button>
+          </div></div>`;
+      els.result.hidden = false;
+    }
 
     root.querySelector('.pf-play').addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
@@ -160,6 +175,8 @@ export default function createGame({ root, buzz = () => {} }) {
       if (act === 'run') { buzz(); running ? stopSim() : startSim(); }
       if (act === 'clear') { buzz(); stopSim(); pieces.clear(); persistLayout(); draw(); }
       if (act === 'undo') { buzz(); undo(); }
+      if (act === 'keep') { buzz(); els.result.hidden = true; }
+      if (act === 'fresh') { buzz(); els.result.hidden = true; pieces.clear(); history = []; persistLayout(); draw(); }
       if (act === 'speed') {
         buzz();
         speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
@@ -240,7 +257,8 @@ export default function createGame({ root, buzz = () => {} }) {
     const p = cellAt(e);
     if (!inside(p.x, p.y)) return;
     if (tool === 'erase') { drag = { erase: true }; erase(p); return; }
-    if (MACHINES[tool] || tool === 'splitter' || tool === 'merger') { placeMachine(p); return; }
+    if (depositAt(p.x, p.y) && tool !== 'erase' && !pieces.has(key(p.x, p.y))) { placeAt(p, 'miner'); return; }   // tapping a deposit builds a Miner
+    if (MACHINES[tool] || tool === 'splitter' || tool === 'merger' || tool === 'miner') { placeMachine(p); return; }
     drag = { path: [p] };
     draw();
   }
@@ -278,7 +296,7 @@ export default function createGame({ root, buzz = () => {} }) {
       const k = key(x, y);
       const cur = pieces.get(k);
       if (cur) cur.d = (cur.d + 1) % 4;
-      else if (!fixed(x, y)) pieces.set(k, { t: 'belt', x, y, d: 0 });
+      else if (!fixed(x, y) && !depositAt(x, y)) pieces.set(k, { t: 'belt', x, y, d: 0 });
       buzz(8);
       edited(); draw();
       return;
@@ -292,6 +310,7 @@ export default function createGame({ root, buzz = () => {} }) {
       if (fixed(x, y)) continue;
       const cur = pieces.get(key(x, y));
       if (cur && cur.t !== 'belt') { cur.d = dir; continue; }   // drag through a machine sets its output side
+      if (depositAt(x, y)) continue;                             // only Miners go on deposits
       if (cur && !next) continue;                                // ending on a belt joins that line, keeps its direction
       pieces.set(key(x, y), { t: 'belt', x, y, d: dir });
     }
@@ -299,12 +318,24 @@ export default function createGame({ root, buzz = () => {} }) {
     edited(); draw();
   }
 
-  function placeMachine(p) {
+  function placeMachine(p) { placeAt(p, tool); }
+
+  let flashTimer = null;
+  function flash(text) {
+    if (!els.hint) return;
+    els.hint.textContent = text;
+    els.hint.classList.add('flash');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { els.hint.textContent = level.hint; els.hint.classList.remove('flash'); }, 1800);
+  }
+
+  function placeAt(p, t) {
     if (fixed(p.x, p.y)) return;
+    if ((t === 'miner') !== !!depositAt(p.x, p.y)) { flash(t === 'miner' ? 'Miners go on ore deposits' : 'Only Miners go on deposits'); return; }
     const k = key(p.x, p.y);
     const cur = pieces.get(k);
-    if (cur && cur.t === tool) cur.d = (cur.d + 1) % 4;
-    else pieces.set(k, { t: tool, x: p.x, y: p.y, d: cur ? cur.d : 0 });
+    if (cur && cur.t === t) cur.d = (cur.d + 1) % 4;
+    else pieces.set(k, { t, x: p.x, y: p.y, d: cur ? cur.d : 0 });
     buzz(10);
     edited(); draw();
   }
@@ -434,17 +465,13 @@ export default function createGame({ root, buzz = () => {} }) {
       if (p.t === 'merger' && p.hold && pushTo(p.x, p.y, p.d, p.hold.type)) p.hold = null;
     }
 
-    // 3. Sources emit
-    for (const src of level.sources) {
-      if (s.tick % src.every !== 0) continue;
-      for (let d = 0; d < 4; d++) {
-        const x = src.x + DX[d], y = src.y + DY[d];
-        const p = pieces.get(key(x, y));
-        if (!p) continue;
-        if (p.t === 'belt') {
-          if (pushTo(src.x, src.y, d, src.item)) break;
-        } else if (pushTo(src.x, src.y, d, src.item)) break;
-      }
+    // 3. Miners dig at their deposit's rate and push out the front
+    for (const p of pieces.values()) {
+      if (p.t !== 'miner') continue;
+      const dep = depositAt(p.x, p.y);
+      if (!dep) continue;
+      if (!p.out && s.tick % dep.every === 0) p.out = dep.item;
+      if (p.out && pushTo(p.x, p.y, p.d, p.out)) p.out = null;
     }
 
     // 4. Rate and goal
@@ -518,7 +545,6 @@ export default function createGame({ root, buzz = () => {} }) {
       const n = pieces.get(key(nx, ny));
       if (n && n.x + DX[n.d] === p.x && n.y + DY[n.d] === p.y) { out.push(s); continue; }
       if (n && n.t === 'splitter' && [(n.d + 1) % 4, (n.d + 3) % 4].some((k) => n.x + DX[k] === p.x && n.y + DY[k] === p.y)) { out.push(s); continue; }
-      if (sourceAt(nx, ny)) out.push(s);
     }
     return out;
   }
@@ -568,6 +594,24 @@ export default function createGame({ root, buzz = () => {} }) {
     if (arms.size >= 4) return sprite(ctx, 'fullmerge', x, y, cell, 0);
     const bases = arms.size === 3 ? [['tee', [0, 1, 2]]] : [['belt', [0, 2]], ['corner', [1, 2]]];
     for (const [name, base] of bases) for (let q = 0; q < 4; q++) if (has(base, q)) return sprite(ctx, name, x, y, cell, q);
+  }
+
+  // Miner stand-in until ChatGPT's art lands: steel housing, drill head, output chute
+  function drawMinerStandIn(ctx, x, y, cell, d, dep) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate((d * Math.PI) / 2);
+    const h = cell * 0.74;
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = cell * 0.08;
+    const g = ctx.createLinearGradient(-h / 2, -h / 2, h / 2, h / 2);
+    g.addColorStop(0, '#9a6b45'); g.addColorStop(1, '#5a3c27');
+    ctx.fillStyle = g; rr(ctx, -h / 2, -h / 2, h, h, cell * 0.08); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#2a2724'; rr(ctx, h * 0.3, -cell * 0.12, h * 0.26, cell * 0.24, 4); ctx.fill();
+    ctx.fillStyle = '#7d7a76'; ctx.beginPath(); ctx.arc(-h * 0.06, 0, h * 0.27, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3a3633'; ctx.lineWidth = cell * 0.03;
+    for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; ctx.beginPath(); ctx.moveTo(-h * 0.06, 0); ctx.lineTo(-h * 0.06 + Math.cos(a) * h * 0.25, Math.sin(a) * h * 0.25); ctx.stroke(); }
+    ctx.fillStyle = '#b87333'; ctx.beginPath(); ctx.arc(-h * 0.06, 0, h * 0.07, 0, 7); ctx.fill();
+    ctx.restore();
+    if (dep && ok(dep.item)) sprite(ctx, dep.item, x - cell * 0.28, y - cell * 0.28, cell, 0, false, 0.32);
   }
 
   // Merger hub, drawn in code until ChatGPT's art is in
@@ -639,6 +683,22 @@ export default function createGame({ root, buzz = () => {} }) {
     }
     ctx.restore();
 
+    // Ore deposits in the ground, with pips for how rich they are
+    for (const dep of level.deposits) {
+      const x = cx(dep.x), y = cy(dep.y);
+      const art = 'deposit-' + dep.item;
+      if (ok(art)) sprite(ctx, art, x, y, cell);
+      else {
+        ctx.fillStyle = 'rgba(30,26,22,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, cell * 0.44, cell * 0.38, 0, 0, 7); ctx.fill();
+        if (ok(dep.item)) for (const [ox, oy, sc] of [[-0.2, -0.12, 0.42], [0.16, -0.16, 0.36], [0.02, 0.14, 0.46], [-0.24, 0.16, 0.3], [0.24, 0.12, 0.32]]) sprite(ctx, dep.item, x + ox * cell, y + oy * cell, cell, 0, false, sc);
+      }
+      const pips = dep.every <= 3 ? 3 : dep.every <= 4 ? 2 : 1;
+      for (let i = 0; i < pips; i++) {
+        ctx.fillStyle = '#f2a93b'; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x + (i - (pips - 1) / 2) * cell * 0.13, y + cell * 0.4, cell * 0.045, 0, 7); ctx.fill(); ctx.stroke();
+      }
+    }
+
     // Walls: pillars and crate stacks
     level.walls.forEach(([x, y], i) => {
       const n = (x * 7 + y * 3) % 3 === 0 ? 'crates' : 'pillar';
@@ -649,14 +709,11 @@ export default function createGame({ root, buzz = () => {} }) {
     // Belts first, machines on top
     for (const p of pieces.values()) if (p.t === 'belt') drawBelt(ctx, p, cx(p.x), cy(p.y), cell);
 
-    // Sources point at a belt that leads away; delivery takes belts from any side
-    for (const s of level.sources) {
-      let d = 0;
-      for (let k = 0; k < 4; k++) {
-        const n = pieces.get(key(s.x + DX[k], s.y + DY[k]));
-        if (n && !(n.x + DX[n.d] === s.x && n.y + DY[n.d] === s.y)) { d = k; break; }
-      }
-      if (ok('source')) sprite(ctx, 'source', cx(s.x), cy(s.y), cell, d);
+    // Miners sit on their deposits
+    for (const p of pieces.values()) {
+      if (p.t !== 'miner') continue;
+      if (ok('miner')) sprite(ctx, 'miner', cx(p.x), cy(p.y), cell, p.d);
+      else drawMinerStandIn(ctx, cx(p.x), cy(p.y), cell, p.d, depositAt(p.x, p.y));
     }
     const wrong = sim && sim.tick - sim.wrongAt < 4;
     if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
@@ -766,6 +823,8 @@ export default function createGame({ root, buzz = () => {} }) {
   return {
     start(saved) {
       if (saved) save = { ...save, ...saved };
+      // v2: levels now start on bare ground with ore deposits, so old builds no longer fit
+      if (!save.v2) { save.layouts = {}; save.v2 = true; }
       window.addEventListener('resize', onResize);
       if (save.current && allLevels.some((l) => l.id === save.current)) openLevel(save.current);
       else showLevels();

@@ -56,3 +56,5 @@
 .pf-bottom.crowded { gap: 8px; }
 .pf-bottom.crowded .pf-tool, .pf-bottom.crowded .pf-btn { padding-left: 12px; padding-right: 12px; }
 .pf-bottom.crowded .pf-btn:not(.primary):not(#pf-speed) span { display: none; }
+.pf-hint.flash { color: #f2a93b; }
+.pf-result-title { font-size: 26px; font-weight: 800; } .pf-result-card p { margin: 0; }
