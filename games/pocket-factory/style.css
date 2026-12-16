@@ -65,3 +65,17 @@
 .pf-line-val b { font-size: 15px; }
 .pf-line .pf-bar { grid-column: 1 / -1; height: 6px; }
 .pf-bonus { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.pf-open-card { display: flex; align-items: center; gap: 24px; padding: 24px 28px; border-radius: 20px; background: linear-gradient(120deg, #3a2a18 0%, #22262f 70%); border: 1px solid rgba(242,169,59,.35); }
+.pf-open-card > div:first-child { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.pf-open-card p { margin: 0; }
+.pf-open-title { font-size: 24px; font-weight: 800; }
+.pf-open-status { color: #f2a93b; font-weight: 600; font-size: 14px; }
+.pf-open-btns { display: flex; gap: 10px; }
+.pf-setup { gap: 22px; }
+.pf-setting { display: flex; flex-direction: column; gap: 10px; }
+.pf-setting-label { font-size: 15px; font-weight: 700; color: var(--muted); }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pf-chip { padding: 12px 20px; border-radius: 999px; background: var(--surface-2); font-weight: 600; font-size: 16px; color: var(--text); }
+.pf-chip.on { background: #f2a93b; color: #1a1408; }
+.pf-seed { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 800; padding: 0 6px; }
+.pf-warn { color: #e0a07a; margin: 0; }

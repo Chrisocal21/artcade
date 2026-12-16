@@ -1,6 +1,7 @@
 // Pocket Factory: factory building as a puzzle.
 // Follows the Artcade game contract: start(state) pause() resume() getState() getSummary() destroy()
 import { chapters, allLevels, ITEMS, MACHINES } from './levels.js';
+import { SIZES, RICHNESS, DEPOSITS, PACE, DEFAULTS, PHASES, phaseNeeds, toolsFor, generateWorld, newSeed } from './open.js';
 
 const TICK_MS = 250;            // 4 ticks per second
 const WINDOW = 60;              // rate window: 60 ticks = 15 seconds
@@ -28,7 +29,11 @@ const IC = {
 const stars = (n, s) => [0, 1, 2].map((i) => IC.star(i < n, s)).join('');
 
 export default function createGame({ root, buzz = () => {} }) {
-  let save = { progress: {}, layouts: {}, current: null, playedMs: 0 };
+  let save = { progress: {}, layouts: {}, current: null, playedMs: 0, open: null };
+  let cam = null;            // Open Factory camera: { cell, x, y }
+  const pointers = new Map(); // live touches, for pinch and pan
+  let gesture = null, pendingTap = null;
+  let wallSet = new Set(), depMap = new Map();
   let level = null;          // current level data
   let pieces = new Map();    // "x,y" -> { t, x, y, d, ... }
   let tool = 'belt';
@@ -57,8 +62,8 @@ export default function createGame({ root, buzz = () => {} }) {
   document.head.appendChild(link);
 
   const key = (x, y) => `${x},${y}`;
-  const isWall = (x, y) => level.walls.some(([wx, wy]) => wx === x && wy === y);
-  const depositAt = (x, y) => level.deposits.find((s) => s.x === x && s.y === y);
+  const isWall = (x, y) => wallSet.has(key(x, y));
+  const depositAt = (x, y) => depMap.get(key(x, y));
   const isDelivery = (x, y) => level.delivery.x === x && level.delivery.y === y;
   const inside = (x, y) => x >= 0 && y >= 0 && x < level.w && y < level.h;
   const fixed = (x, y) => !inside(x, y) || isWall(x, y) || isDelivery(x, y);
@@ -80,6 +85,18 @@ export default function createGame({ root, buzz = () => {} }) {
           </div>
           <div class="pf-total">${IC.star(true, 20)}<span>${totalStars()} of ${allLevels.length * 3}</span></div>
         </div>
+        <section class="pf-open-card">
+          <div>
+            <div class="eyebrow">Open Factory</div>
+            <div class="pf-open-title">Build a whole factory, your way</div>
+            <p class="muted">A big map, your settings, no clock. Hit milestones to unlock new machines.</p>
+            ${save.open ? `<p class="pf-open-status">Milestone ${Math.min(save.open.phase + 1, PHASES.length)} of ${PHASES.length}${save.open.phase >= PHASES.length ? ' · complete' : ': ' + PHASES[save.open.phase].name} · seed ${save.open.seed}</p>` : ''}
+          </div>
+          <div class="pf-open-btns">
+            ${save.open ? `<button class="pf-btn primary" data-open="continue">Continue</button>` : ''}
+            <button class="pf-btn ${save.open ? '' : 'primary'}" data-open="new">New run</button>
+          </div>
+        </section>
         ${chapters.map((c) => `
           <section class="pf-chapter">
             <h2>${c.name}</h2>
@@ -99,6 +116,61 @@ export default function createGame({ root, buzz = () => {} }) {
       </div>`;
     root.querySelectorAll('.pf-level:not(.locked)').forEach((b) =>
       b.addEventListener('click', () => { buzz(); openLevel(b.dataset.id); }));
+    root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
+      buzz();
+      if (b.dataset.open === 'continue') openLevel('open'); else showOpenSetup();
+    }));
+  }
+
+  // ---------- Open Factory setup ----------
+  function showOpenSetup() {
+    const pick = { ...DEFAULTS, ...(save.open?.settings || {}) };
+    let seed = newSeed();
+    const group = (name, label, table) => `
+      <div class="pf-setting">
+        <div class="pf-setting-label">${label}</div>
+        <div class="pf-chips">${Object.entries(table).map(([k, v]) => `<button class="pf-chip ${pick[name] === k ? 'on' : ''}" data-set="${name}" data-val="${k}">${v.label}</button>`).join('')}</div>
+      </div>`;
+    root.innerHTML = `
+      <div class="pf pf-select pf-setup">
+        <div class="pf-top">
+          <button class="pf-back" data-act="levels">${IC.back}<span>Back</span></button>
+          <div><div class="eyebrow">Open Factory</div><div class="pf-h1">New run</div></div>
+        </div>
+        ${group('size', 'Map size', SIZES)}
+        ${group('richness', 'Ore richness', RICHNESS)}
+        ${group('deposits', 'Ore deposits', DEPOSITS)}
+        ${group('pace', 'Goal pace', PACE)}
+        <div class="pf-setting">
+          <div class="pf-setting-label">Map seed</div>
+          <div class="pf-chips"><span class="pf-seed" id="pf-seed">${seed}</span><button class="pf-chip" data-act="reroll">New seed</button></div>
+        </div>
+        ${save.open ? '<p class="pf-warn">Starting a new run replaces your current Open Factory.</p>' : ''}
+        <div><button class="pf-btn primary" data-act="start-open">${IC.run}<span>Start building</span></button></div>
+      </div>`;
+    root.querySelector('.pf-setup').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      buzz();
+      if (b.dataset.set) {
+        pick[b.dataset.set] = b.dataset.val;
+        root.querySelectorAll(`[data-set="${b.dataset.set}"]`).forEach((c) => c.classList.toggle('on', c === b));
+      }
+      if (b.dataset.act === 'reroll') { seed = newSeed(); root.querySelector('#pf-seed').textContent = seed; }
+      if (b.dataset.act === 'levels') showLevels();
+      if (b.dataset.act === 'start-open') {
+        save.open = { settings: { ...pick }, seed, phase: 0, shipped: {}, lifetime: {} };
+        save.layouts.open = [];
+        cam = null;
+        openLevel('open');
+      }
+    });
+  }
+
+  // Order sheet for the current Open Factory milestone
+  function openOrder() {
+    const needs = phaseNeeds(save.open.phase, save.open.settings.pace);
+    return Object.entries(needs).map(([item, total]) => ({ item, total }));
   }
 
   // ---------- Orders ----------
@@ -132,26 +204,32 @@ export default function createGame({ root, buzz = () => {} }) {
   function openLevel(id) {
     running = false;
     sim = null;
-    level = allLevels.find((l) => l.id === id);
+    if (id === 'open') {
+      level = generateWorld(save.open.settings, save.open.seed);
+      level.tools = toolsFor(save.open.phase);
+      level.order = openOrder();
+    } else level = allLevels.find((l) => l.id === id);
+    wallSet = new Set(level.walls.map(([x, y]) => key(x, y)));
+    depMap = new Map(level.deposits.map((d) => [key(d.x, d.y), d]));
     save.current = id;
     pieces = new Map();
     (save.layouts[id] || []).forEach((p) => pieces.set(key(p.x, p.y), { ...p }));
     history = [];
     tool = level.tools.includes('belt') ? 'belt' : level.tools[0];
-    resultShown = (save.progress[id]?.stars || 0) > 0;
+    resultShown = level.open ? true : (save.progress[id]?.stars || 0) > 0;
 
     root.innerHTML = `
       <div class="pf pf-play">
         <div class="pf-top">
           <button class="pf-back" data-act="levels">${IC.back}<span>Levels</span></button>
           <div class="pf-title">
-            <div class="eyebrow">Level ${level.id}</div>
+            <div class="eyebrow">${level.open ? (save.open.phase < PHASES.length ? `Milestone ${save.open.phase + 1} of ${PHASES.length}: ${PHASES[save.open.phase].name}` : 'All milestones done') : `Level ${level.id}`}</div>
             <div class="pf-h1">${level.name}</div>
           </div>
           <div class="pf-meter pf-order" id="pf-order"></div>
-          <div class="pf-stars" id="pf-stars">${stars(save.progress[id]?.stars || 0)}</div>
+          <div class="pf-stars" id="pf-stars">${level.open ? '' : stars(save.progress[id]?.stars || 0)}</div>
         </div>
-        <div class="pf-hint">${level.hint}</div>
+        <div class="pf-hint">${level.open && save.open.phase < PHASES.length ? PHASES[save.open.phase].note + ' Two fingers move and zoom the map.' : level.hint}</div>
         <div class="pf-stage"><canvas class="pf-canvas" id="pf-canvas"></canvas></div>
         <div class="pf-bottom ${level.tools.length > 4 ? 'crowded' : ''}">
           <div class="pf-tools">
@@ -159,9 +237,9 @@ export default function createGame({ root, buzz = () => {} }) {
           </div>
           <div class="pf-count" id="pf-count"></div>
           <button class="pf-btn" data-act="undo" id="pf-undo">${IC.undo}<span>Undo</span></button>
-          <button class="pf-btn" data-act="clear">${IC.clear}<span>Clear</span></button>
+          ${level.open ? '' : `<button class="pf-btn" data-act="clear">${IC.clear}<span>Clear</span></button>`}
           <button class="pf-btn" data-act="speed" id="pf-speed">${IC.fast}<span>${speed}x</span></button>
-          <button class="pf-btn primary" data-act="run" id="pf-run">${IC.run}<span>Run</span></button>
+          ${level.open ? '' : `<button class="pf-btn primary" data-act="run" id="pf-run">${IC.run}<span>Run</span></button>`}
         </div>
         <div class="pf-result" id="pf-result" hidden></div>
       </div>`;
@@ -178,7 +256,7 @@ export default function createGame({ root, buzz = () => {} }) {
     els.hint = root.querySelector('.pf-hint');
 
     // Replaying a cleared level: keep the old build or start from bare ground
-    if (pieces.size && resultShown) {
+    if (pieces.size && resultShown && !level.open) {
       els.result.innerHTML = `<div class="pf-result-card">
           <div class="eyebrow">Level ${level.id}</div>
           <div class="pf-result-title">You cleared this one</div>
@@ -199,6 +277,8 @@ export default function createGame({ root, buzz = () => {} }) {
       if (act === 'clear') { buzz(); stopSim(); pieces.clear(); persistLayout(); draw(); }
       if (act === 'undo') { buzz(); undo(); }
       if (act === 'keep') { buzz(); els.result.hidden = true; }
+      if (act === 'milestone-ok') { buzz(); els.result.hidden = true; }
+      if (act === 'new-run') { buzz(); showOpenSetup(); }
       if (act === 'fresh') { buzz(); els.result.hidden = true; pieces.clear(); history = []; persistLayout(); draw(); }
       if (act === 'speed') {
         buzz();
@@ -214,6 +294,8 @@ export default function createGame({ root, buzz = () => {} }) {
     c.addEventListener('pointermove', onMove);
     c.addEventListener('pointerup', onUp);
     c.addEventListener('pointercancel', onUp);
+    pointers.clear(); gesture = null; pendingTap = null;
+    if (level.open) { startSim(); }
 
     refreshTools();
     updateCount();
@@ -229,7 +311,7 @@ export default function createGame({ root, buzz = () => {} }) {
   function updateCount() {
     if (!els.count) return;
     const n = pieces.size;
-    els.count.innerHTML = `<b class="${n <= level.par ? 'ok' : ''}">${n}</b><span> pieces · par ${level.par}</span>`;
+    els.count.innerHTML = level.open ? `<b class="ok">${n}</b><span> pieces</span>` : `<b class="${n <= level.par ? 'ok' : ''}">${n}</b><span> pieces · par ${level.par}</span>`;
   }
 
   function persistLayout(fromUndo = false) {
@@ -248,9 +330,9 @@ export default function createGame({ root, buzz = () => {} }) {
   function undo() {
     const prev = history.pop();
     if (!prev) return;
-    if (running) stopSim();
+    if (running && !level.open) stopSim();
     pieces = new Map();
-    prev.forEach((p) => pieces.set(key(p.x, p.y), { ...p }));
+    prev.forEach((p) => pieces.set(key(p.x, p.y), freshPiece({ ...p })));
     persistLayout(true);
     draw();
   }
@@ -259,9 +341,22 @@ export default function createGame({ root, buzz = () => {} }) {
   function layout() {
     const c = els.canvas;
     const w = c.clientWidth, h = c.clientHeight;
+    if (level.open) {
+      if (!cam) { const cell = 58; cam = { cell, x: w / 2 - (level.delivery.x + 0.5) * cell, y: h / 2 - (level.delivery.y + 0.5) * cell }; }
+      clampCam(w, h);
+      return { w, h, cell: cam.cell, ox: cam.x, oy: cam.y };
+    }
     const cell = Math.floor(Math.min(w / level.w, h / level.h));
     return { w, h, cell, ox: Math.floor((w - cell * level.w) / 2), oy: Math.floor((h - cell * level.h) / 2) };
   }
+  // Keep at least part of the map on screen
+  function clampCam(w, h) {
+    const bw = cam.cell * level.w, bh = cam.cell * level.h, m = cam.cell * 2;
+    cam.x = bw < w ? (w - bw) / 2 : Math.min(m, Math.max(w - bw - m, cam.x));
+    cam.y = bh < h ? (h - bh) / 2 : Math.min(m, Math.max(h - bh - m, cam.y));
+  }
+  // New pieces in a running factory need their working state
+  function freshPiece(p) { p.buf = 0; p.prog = 0; p.out = null; p.hold = null; p.rr = 0; return p; }
   function cellAt(e) {
     const r = els.canvas.getBoundingClientRect();
     const { cell, ox, oy } = layout();
@@ -270,15 +365,27 @@ export default function createGame({ root, buzz = () => {} }) {
 
   // ---------- Editing ----------
   function edited() {
-    if (running) stopSim();
+    if (level.open) { for (const p of pieces.values()) if (p.buf === undefined) freshPiece(p); }
+    else if (running) stopSim();
     persistLayout();
   }
 
   function onDown(e) {
     e.preventDefault();
     els.canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (level.open && pointers.size === 2) {
+      // second finger: this is a pan or zoom, not building
+      drag = null; pendingTap = null;
+      const [a, b] = [...pointers.values()];
+      gesture = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cam: { ...cam } };
+      draw();
+      return;
+    }
+    if (gesture || pointers.size > 2) return;
     const p = cellAt(e);
     if (!inside(p.x, p.y)) return;
+    if (level.open && tool !== 'belt') { pendingTap = p; if (tool === 'erase') drag = { erase: true, pending: true }; return; }
     if (tool === 'erase') { drag = { erase: true }; erase(p); return; }
     if (depositAt(p.x, p.y) && tool !== 'erase' && !pieces.has(key(p.x, p.y))) { placeAt(p, 'miner'); return; }   // tapping a deposit builds a Miner
     if (MACHINES[tool] || tool === 'splitter' || tool === 'merger' || tool === 'miner') { placeMachine(p); return; }
@@ -287,9 +394,25 @@ export default function createGame({ root, buzz = () => {} }) {
   }
 
   function onMove(e) {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture) {
+      if (pointers.size < 2) return;
+      const [a, b] = [...pointers.values()];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const cell = Math.max(22, Math.min(110, gesture.cam.cell * (Math.hypot(a.x - b.x, a.y - b.y) / gesture.dist)));
+      const r = els.canvas.getBoundingClientRect();
+      const wx = (gesture.mx - r.left - gesture.cam.x) / gesture.cam.cell, wy = (gesture.my - r.top - gesture.cam.y) / gesture.cam.cell;
+      cam = { cell, x: mx - r.left - wx * cell, y: my - r.top - wy * cell };
+      draw();
+      return;
+    }
     if (!drag) return;
     const p = cellAt(e);
-    if (drag.erase) { if (inside(p.x, p.y)) erase(p); return; }
+    if (drag.erase) {
+      if (drag.pending) { if (pendingTap && (p.x !== pendingTap.x || p.y !== pendingTap.y)) { erase(pendingTap); pendingTap = null; drag.pending = false; } else return; }
+      if (inside(p.x, p.y)) erase(p);
+      return;
+    }
     const path = drag.path;
     let last = path[path.length - 1];
     if (p.x === last.x && p.y === last.y) return;
@@ -307,7 +430,16 @@ export default function createGame({ root, buzz = () => {} }) {
     draw();
   }
 
-  function onUp() {
+  function onUp(e) {
+    pointers.delete(e?.pointerId);
+    if (gesture) { if (pointers.size === 0) gesture = null; return; }
+    if (pendingTap) {
+      const p = pendingTap; pendingTap = null;
+      if (tool === 'erase') { drag = null; erase(p); return; }
+      if (depositAt(p.x, p.y) && !pieces.has(key(p.x, p.y))) placeAt(p, 'miner');
+      else placeMachine(p);
+      return;
+    }
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -376,8 +508,7 @@ export default function createGame({ root, buzz = () => {} }) {
   function startSim() {
     resetSim();
     running = true;
-    els.run.innerHTML = `${IC.stop}<span>Stop</span>`;
-    els.run.classList.remove('primary');
+    if (els.run) { els.run.innerHTML = `${IC.stop}<span>Stop</span>`; els.run.classList.remove('primary'); }
     lastT = performance.now(); acc = 0;
   }
 
@@ -389,6 +520,11 @@ export default function createGame({ root, buzz = () => {} }) {
   }
 
   function deliver(type) {
+    if (level.open) {
+      save.open.shipped[type] = (save.open.shipped[type] || 0) + 1;
+      save.open.lifetime[type] = (save.open.lifetime[type] || 0) + 1;
+      return;
+    }
     if (wants(type)) { sim.deliveries.push({ t: sim.tick, type }); sim.shipped[type] = (sim.shipped[type] || 0) + 1; }
     else sim.wrongAt = sim.tick;
   }
@@ -497,6 +633,9 @@ export default function createGame({ root, buzz = () => {} }) {
       if (p.out && pushTo(p.x, p.y, p.d, p.out)) p.out = null;
     }
 
+    // 4. Open Factory: milestones instead of a goal
+    if (level.open) { checkMilestone(); return; }
+
     // 4. Rate and goal
     while (s.deliveries.length && s.deliveries[0].t <= s.tick - WINDOW) s.deliveries.shift();
     if (s.tick >= WINDOW) {
@@ -514,6 +653,44 @@ export default function createGame({ root, buzz = () => {} }) {
         award();
       }
     }
+  }
+
+  function checkMilestone() {
+    const o = save.open;
+    if (o.phase >= PHASES.length) return;
+    const needs = phaseNeeds(o.phase, o.settings.pace);
+    if (!Object.entries(needs).every(([k, v]) => (o.shipped[k] || 0) >= v)) return;
+    const done = PHASES[o.phase];
+    o.phase++;
+    o.shipped = {};
+    level.tools = toolsFor(o.phase);
+    level.order = o.phase < PHASES.length ? openOrder() : [];
+    buzz(40);
+    const unlocked = done.unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t));
+    const last = o.phase >= PHASES.length;
+    // rebuild the tool bar and labels, keep the factory running
+    const keepCam = cam;
+    openLevelKeep();
+    cam = keepCam;
+    els.result.innerHTML = `<div class="pf-result-card">
+        <div class="eyebrow">Milestone reached</div>
+        <div class="pf-result-title">${done.name}</div>
+        <p class="muted">${last ? 'Every milestone is done. Your factory keeps running, so build as big as you like.' : `Unlocked: <b>${unlocked.join(', ') || 'nothing new'}</b>. Next: ${PHASES[o.phase].name}.`}</p>
+        <div class="pf-result-btns">
+          ${last ? '<button class="pf-btn" data-act="new-run">New run</button>' : ''}
+          <button class="pf-btn primary" data-act="milestone-ok">Keep building</button>
+        </div></div>`;
+    els.result.hidden = false;
+  }
+  // Re-render the play screen for the current Open Factory state without losing the running factory
+  function openLevelKeep() {
+    const keep = pieces, keepSim = sim, keepSpeed = speed, keepTool = tool;
+    openLevel('open');
+    pieces = keep; sim = keepSim; speed = keepSpeed;
+    tool = level.tools.includes(keepTool) ? keepTool : 'belt';
+    running = true;
+    root.querySelector('#pf-speed span').textContent = `${speed}x`;
+    refreshTools(); updateCount(); updateMeter();
   }
 
   function rateOf(item) {
@@ -564,6 +741,15 @@ export default function createGame({ root, buzz = () => {} }) {
   // Order sheet: one row per line, filling as the factory runs
   function updateMeter() {
     if (!els.order) return;
+    if (level.open) {
+      const o = save.open;
+      if (o.phase >= PHASES.length) { els.order.innerHTML = `<div class="pf-bonus">All milestones done · ${Object.entries(o.lifetime).map(([k, v]) => `${v} ${nm(k).toLowerCase()}`).join(' · ')} shipped</div>`; return; }
+      els.order.innerHTML = Object.entries(phaseNeeds(o.phase, o.settings.pace)).map(([item, total]) => {
+        const n = o.shipped[item] || 0, pct = Math.min(100, (n / total) * 100);
+        return `<div class="pf-line"><span class="pf-line-name">Ship ${nm(item).toLowerCase()}</span><span class="pf-line-val"><b>${Math.min(n, total)}</b> / ${total}</span><div class="pf-bar"><div class="pf-bar-fill ${n >= total ? 'ok' : ''}" style="width:${pct}%"></div></div></div>`;
+      }).join('') + `<div class="pf-bonus"><span>Next unlock: ${PHASES[o.phase].unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t)).join(', ') || 'finish line'}</span></div>`;
+      return;
+    }
     const rows = [];
     for (const o of orderOf(level)) {
       if (o.rate) {
@@ -776,8 +962,8 @@ export default function createGame({ root, buzz = () => {} }) {
     const wrong = sim && sim.tick - sim.wrongAt < 4;
     if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
     // badge showing what this drop-off wants
-    const want = orderOf(level)[0].item;
-    if (want !== 'ingot' && ok(want)) {
+    const want = level.open ? null : orderOf(level)[0].item;
+    if (want && want !== 'ingot' && ok(want)) {
       const bx = cx(level.delivery.x) + cell * 0.28, by = cy(level.delivery.y) - cell * 0.28;
       ctx.fillStyle = 'rgba(16,18,24,0.85)'; ctx.beginPath(); ctx.arc(bx, by, cell * 0.2, 0, 7); ctx.fill();
       ctx.strokeStyle = '#f2a93b'; ctx.lineWidth = Math.max(1.5, cell * 0.025); ctx.stroke();
@@ -884,7 +1070,8 @@ export default function createGame({ root, buzz = () => {} }) {
       // v2: levels now start on bare ground with ore deposits, so old builds no longer fit
       if (!save.v2) { save.layouts = {}; save.v2 = true; }
       window.addEventListener('resize', onResize);
-      if (save.current && allLevels.some((l) => l.id === save.current)) openLevel(save.current);
+      if (save.current === 'open' && save.open) openLevel('open');
+      else if (save.current && allLevels.some((l) => l.id === save.current)) openLevel(save.current);
       else showLevels();
       lastT = performance.now();
       raf = requestAnimationFrame(loop);
@@ -892,7 +1079,7 @@ export default function createGame({ root, buzz = () => {} }) {
     pause() { active = false; },
     resume() { active = true; lastT = performance.now(); },
     getState() { return save; },
-    getSummary() { return `${totalStars()} of ${allLevels.length * 3} stars`; },
+    getSummary() { return save.current === 'open' && save.open ? `Open Factory · milestone ${Math.min(save.open.phase + 1, PHASES.length)} of ${PHASES.length}` : `${totalStars()} of ${allLevels.length * 3} stars`; },
     destroy() {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
