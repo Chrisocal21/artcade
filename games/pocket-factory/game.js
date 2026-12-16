@@ -12,6 +12,8 @@ const IC = {
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   belt: svg('<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M8 10l2 2-2 2M13 10l2 2-2 2"/>'),
   smelter: svg('<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M9 6V3M15 6V3"/><path d="M8 14h8"/>'),
+  splitter: svg('<path d="M3 12h7"/><path d="M10 12l4-5h6M10 12l4 5h6"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>'),
+  press: svg('<circle cx="9" cy="10" r="4"/><circle cx="16" cy="15" r="3"/><path d="M9 3v2M9 15v2M2 10h2M14 10h2"/>'),
   erase: svg('<path d="M4 15l8-8 7 7-5 5H8z"/><path d="M14 20h6"/>'),
   run: svg('<path d="M7 5l12 7-12 7z"/>'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
@@ -125,9 +127,9 @@ export default function createGame({ root, buzz = () => {} }) {
         </div>
         <div class="pf-hint">${level.hint}</div>
         <div class="pf-stage"><canvas class="pf-canvas" id="pf-canvas"></canvas></div>
-        <div class="pf-bottom">
+        <div class="pf-bottom ${level.tools.length > 4 ? 'crowded' : ''}">
           <div class="pf-tools">
-            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : MACHINES[t].name}</span></button>`).join('')}
+            ${level.tools.map((t) => `<button class="pf-tool" data-tool="${t}">${IC[t]}<span>${t === 'belt' ? 'Belt' : t === 'erase' ? 'Erase' : t === 'splitter' ? 'Splitter' : MACHINES[t].name}</span></button>`).join('')}
           </div>
           <div class="pf-count" id="pf-count"></div>
           <button class="pf-btn" data-act="undo" id="pf-undo">${IC.undo}<span>Undo</span></button>
@@ -237,7 +239,7 @@ export default function createGame({ root, buzz = () => {} }) {
     const p = cellAt(e);
     if (!inside(p.x, p.y)) return;
     if (tool === 'erase') { drag = { erase: true }; erase(p); return; }
-    if (MACHINES[tool]) { placeMachine(p); return; }
+    if (MACHINES[tool] || tool === 'splitter') { placeMachine(p); return; }
     drag = { path: [p] };
     draw();
   }
@@ -312,7 +314,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
   // ---------- Simulation ----------
   function resetSim() {
-    for (const p of pieces.values()) { delete p.item; p.buf = 0; p.prog = 0; p.out = null; }
+    for (const p of pieces.values()) { delete p.item; p.buf = 0; p.prog = 0; p.out = null; p.hold = null; p.rr = 0; }
     sim = { tick: 0, deliveries: [], hold: 0, best: 0, wrongAt: -99 };
   }
 
@@ -336,6 +338,32 @@ export default function createGame({ root, buzz = () => {} }) {
     else sim.wrongAt = sim.tick;
   }
 
+  // Try to hand an item from tile (x,y) out of its side d. Returns true if something took it.
+  function pushTo(x, y, d, type) {
+    const tx = x + DX[d], ty = y + DY[d];
+    if (isDelivery(tx, ty)) { deliver(type); return true; }
+    const t = pieces.get(key(tx, ty));
+    if (!t) return false;
+    const fromBack = x === t.x - DX[t.d] && y === t.y - DY[t.d];
+    if (t.t === 'belt') {
+      const pointsBack = t.x + DX[t.d] === x && t.y + DY[t.d] === y;
+      if (t.item || pointsBack) return false;
+      t.item = { type, px: x, py: y };
+      return true;
+    }
+    if (t.t === 'splitter') {
+      if (!fromBack || t.hold) return false;
+      t.hold = { type };
+      return true;
+    }
+    const m = MACHINES[t.t];
+    if (m && fromBack && type === m.input && t.buf < m.need * 2) { t.buf++; return true; }
+    return false;
+  }
+
+  // A splitter's outputs, in turn order: front, then its two sides
+  const splitSides = (p) => [p.d, (p.d + 1) % 4, (p.d + 3) % 4];
+
   function step() {
     const s = sim;
     s.tick++;
@@ -355,9 +383,9 @@ export default function createGame({ root, buzz = () => {} }) {
         if (t.t === 'belt') {
           if (!t.item) { t.item = b.item; t.item.px = b.x; t.item.py = b.y; moved.add(t.item); b.item = null; changed = true; }
         } else {
-          const m = MACHINES[t.t];
-          const fromBack = b.x === t.x - DX[t.d] && b.y === t.y - DY[t.d];   // machines take input only from the back
-          if (fromBack && b.item.type === m.input && t.buf < m.need * 2) { t.buf++; moved.add(b.item); b.item = null; changed = true; }
+          // machines and splitters take input only from the back
+          const type = b.item.type;
+          if (pushTo(b.x, b.y, b.d, type)) { moved.add(b.item); b.item = null; changed = true; }
         }
       }
     }
@@ -366,19 +394,21 @@ export default function createGame({ root, buzz = () => {} }) {
     for (const p of pieces.values()) {
       const m = MACHINES[p.t];
       if (!m) continue;
-      if (p.out) {
-        const fx = p.x + DX[p.d], fy = p.y + DY[p.d];
-        if (isDelivery(fx, fy)) { deliver(p.out); p.out = null; }
-        else {
-          const f = pieces.get(key(fx, fy));
-          const pointsBack = f && f.t === 'belt' && f.x + DX[f.d] === p.x && f.y + DY[f.d] === p.y;
-          if (f && f.t === 'belt' && !f.item && !pointsBack) { f.item = { type: p.out, px: p.x, py: p.y }; p.out = null; }
-        }
-      }
+      if (p.out && pushTo(p.x, p.y, p.d, p.out)) p.out = null;
       if (!p.out) {
         if (p.prog === 0 && p.buf >= m.need) { p.buf -= m.need; p.prog = 1; }
         else if (p.prog > 0) p.prog++;
         if (p.prog >= m.time) { p.out = m.output; p.prog = 0; }
+      }
+    }
+
+    // 2b. Splitters deal items out in turn, skipping outputs that are full
+    for (const p of pieces.values()) {
+      if (p.t !== 'splitter' || !p.hold) continue;
+      const sides = splitSides(p);
+      for (let k = 0; k < 3; k++) {
+        const i = (p.rr + k) % 3;
+        if (pushTo(p.x, p.y, sides[i], p.hold.type)) { p.hold = null; p.rr = (i + 1) % 3; break; }
       }
     }
 
@@ -392,11 +422,7 @@ export default function createGame({ root, buzz = () => {} }) {
         if (p.t === 'belt') {
           const intoSource = p.x + DX[p.d] === src.x && p.y + DY[p.d] === src.y;
           if (!intoSource && !p.item) { p.item = { type: src.item, px: src.x, py: src.y }; break; }
-        } else {
-          const m = MACHINES[p.t];
-          const fromBack = src.x === p.x - DX[p.d] && src.y === p.y - DY[p.d];
-          if (fromBack && src.item === m.input && p.buf < m.need * 2) { p.buf++; break; }
-        }
+        } else if (pushTo(src.x, src.y, d, src.item)) break;
       }
     }
 
@@ -567,12 +593,30 @@ export default function createGame({ root, buzz = () => {} }) {
     }
     const wrong = sim && sim.tick - sim.wrongAt < 4;
     if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
+    // badge showing what this drop-off wants
+    const want = level.delivery.item;
+    if (want !== 'ingot' && ok(want)) {
+      const bx = cx(level.delivery.x) + cell * 0.28, by = cy(level.delivery.y) - cell * 0.28;
+      ctx.fillStyle = 'rgba(16,18,24,0.85)'; ctx.beginPath(); ctx.arc(bx, by, cell * 0.2, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#f2a93b'; ctx.lineWidth = Math.max(1.5, cell * 0.025); ctx.stroke();
+      sprite(ctx, want, bx, by, cell, 0, false, 0.55);
+    }
     if (wrong) { ctx.fillStyle = 'rgba(224,95,95,0.45)'; rr(ctx, ox + level.delivery.x * cell + 4, oy + level.delivery.y * cell + 4, cell - 8, cell - 8, 10); ctx.fill(); }
 
     for (const p of pieces.values()) {
+      if (p.t !== 'splitter') continue;
+      const has = (side) => { const nx = p.x + DX[side], ny = p.y + DY[side]; return isDelivery(nx, ny) || pieces.has(key(nx, ny)); };
+      const b = has((p.d + 1) % 4), t = has((p.d + 3) % 4);
+      if (b && !t && ok('splitter')) sprite(ctx, 'splitter', cx(p.x), cy(p.y), cell, p.d);
+      else if (t && !b && ok('splitter')) sprite(ctx, 'splitter', cx(p.x), cy(p.y), cell, p.d, true);
+      else if (ok('splitter3')) sprite(ctx, 'splitter3', cx(p.x), cy(p.y), cell, p.d);
+      if (p.hold && ok(p.hold.type)) sprite(ctx, p.hold.type, cx(p.x), cy(p.y), cell, p.d, false, 0.8);
+    }
+    for (const p of pieces.values()) {
       const m = MACHINES[p.t];
       if (!m) continue;
-      if (ok(p.t)) sprite(ctx, p.t, cx(p.x), cy(p.y), cell, p.d);
+      const art = m.sprite || p.t;
+      if (ok(art)) sprite(ctx, art, cx(p.x), cy(p.y), cell, p.d);
       // progress strip
       const sx = ox + p.x * cell + cell * 0.2, sy = oy + p.y * cell + cell * 0.86;
       ctx.fillStyle = 'rgba(10,12,18,0.7)'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill();
@@ -598,7 +642,7 @@ export default function createGame({ root, buzz = () => {} }) {
       const ix = fx + (p.x - fx) * frac, iy = fy + (p.y - fy) * frac;
       const n = p.item.type;
       if (ok(n)) sprite(ctx, n, cx(ix), cy(iy), cell, p.d, false, 1.05);
-      else { ctx.fillStyle = n === 'ore' ? '#9aa3b5' : '#f2a93b'; ctx.beginPath(); ctx.arc(cx(ix), cy(iy), cell * 0.12, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = ITEMS[n]?.color || '#f2a93b'; ctx.beginPath(); ctx.arc(cx(ix), cy(iy), cell * 0.12, 0, 7); ctx.fill(); }
     }
 
     // Drag preview
