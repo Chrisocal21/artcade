@@ -561,9 +561,18 @@ export default function createGame({ root, buzz = () => {} }) {
     else sprite(ctx, 'belt', cx, cy, cell, d);
   }
 
+  // Belt junction art for any set of arm sides (0 right, 1 down, 2 left, 3 up).
+  // Base arms at rotation 0: belt {0,2}, corner {1,2}, tee {0,1,2}, fullmerge all four.
+  function armsArt(ctx, arms, x, y, cell) {
+    const has = (set, q) => set.every((a) => arms.has((a + q) % 4)) && set.length === arms.size;
+    if (arms.size >= 4) return sprite(ctx, 'fullmerge', x, y, cell, 0);
+    const bases = arms.size === 3 ? [['tee', [0, 1, 2]]] : [['belt', [0, 2]], ['corner', [1, 2]]];
+    for (const [name, base] of bases) for (let q = 0; q < 4; q++) if (has(base, q)) return sprite(ctx, name, x, y, cell, q);
+  }
+
   // Merger hub, drawn in code until ChatGPT's art is in
-  function drawHub(ctx, x, y, cell, d) {
-    if (ok('mergerhub')) { sprite(ctx, 'mergerhub', x, y, cell, d); return; }
+  function drawHub(ctx, x, y, cell, d, kind = 'merger') {
+    if (ok(kind + 'hub')) { sprite(ctx, kind + 'hub', x, y, cell, d); return; }
     const h = cell * 0.62, r = cell * 0.1;
     ctx.save();
     ctx.translate(x, y); ctx.rotate((d * Math.PI) / 2);
@@ -579,7 +588,13 @@ export default function createGame({ root, buzz = () => {} }) {
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(a * h * 0.4, b * h * 0.4, cell * 0.028, 0, 7); ctx.fill(); }
     // flow arrow toward the output
     ctx.strokeStyle = '#f2a93b'; ctx.lineWidth = Math.max(2.5, cell * 0.045); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(-h * 0.18, -h * 0.2); ctx.lineTo(h * 0.08, 0); ctx.lineTo(-h * 0.18, h * 0.2); ctx.stroke();
+    if (kind === 'splitter') {
+      ctx.beginPath(); ctx.moveTo(-h * 0.22, 0); ctx.lineTo(h * 0.12, 0);
+      ctx.moveTo(-h * 0.05, 0); ctx.lineTo(-h * 0.05, -h * 0.2); ctx.moveTo(-h * 0.05, 0); ctx.lineTo(-h * 0.05, h * 0.2);
+      ctx.moveTo(h * 0.02, -h * 0.08); ctx.lineTo(h * 0.12, 0); ctx.lineTo(h * 0.02, h * 0.08); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-h * 0.18, -h * 0.2); ctx.lineTo(h * 0.08, 0); ctx.lineTo(-h * 0.18, h * 0.2); ctx.stroke();
+    }
     // amber light
     ctx.fillStyle = '#ffd27a'; ctx.shadowColor = '#f2a93b'; ctx.shadowBlur = cell * 0.12;
     ctx.beginPath(); ctx.arc(h * 0.22, 0, cell * 0.035, 0, 7); ctx.fill();
@@ -658,10 +673,12 @@ export default function createGame({ root, buzz = () => {} }) {
     for (const p of pieces.values()) {
       if (p.t !== 'splitter') continue;
       const has = (side) => { const nx = p.x + DX[side], ny = p.y + DY[side]; return isDelivery(nx, ny) || pieces.has(key(nx, ny)); };
-      const b = has((p.d + 1) % 4), t = has((p.d + 3) % 4);
-      if (b && !t && ok('splitter')) sprite(ctx, 'splitter', cx(p.x), cy(p.y), cell, p.d);
-      else if (t && !b && ok('splitter')) sprite(ctx, 'splitter', cx(p.x), cy(p.y), cell, p.d, true);
-      else if (ok('splitter3')) sprite(ctx, 'splitter3', cx(p.x), cy(p.y), cell, p.d);
+      // belts underneath: the back plus every connected output, then the hub on top
+      const arms = new Set([(p.d + 2) % 4]);
+      [p.d, (p.d + 1) % 4, (p.d + 3) % 4].forEach((k) => has(k) && arms.add(k));
+      if (arms.size === 1) arms.add(p.d);
+      if (ok('belt')) armsArt(ctx, arms, cx(p.x), cy(p.y), cell);
+      drawHub(ctx, cx(p.x), cy(p.y), cell, p.d, 'splitter');
       if (p.hold && ok(p.hold.type)) sprite(ctx, p.hold.type, cx(p.x), cy(p.y), cell, p.d, false, 0.8);
     }
     for (const p of pieces.values()) {
