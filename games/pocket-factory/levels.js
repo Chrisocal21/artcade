@@ -8,12 +8,16 @@
 export const ITEMS = {
   ore:   { name: 'Iron ore',   color: '#9aa3b5' },
   ingot: { name: 'Ingot', color: '#f2a93b' },
-  gear:  { name: 'Gear',  color: '#b8c0cc' }
+  gear:  { name: 'Gear',  color: '#b8c0cc' },
+  coal:  { name: 'Coal',  color: '#2e2f33' },
+  steel: { name: 'Steel', color: '#8fa3b8' }
 };
 
 export const MACHINES = {
   smelter: { name: 'Smelter', input: 'ore', need: 1, output: 'ingot', time: 8 },
-  press:   { name: 'Press', input: 'ingot', need: 2, output: 'gear', time: 8, sprite: 'assembler' }
+  press:   { name: 'Press', input: 'ingot', need: 2, output: 'gear', time: 8, sprite: 'assembler' },
+  // two ingredients: takes lines in the back and both sides, so ore and coal can arrive separately
+  foundry: { name: 'Foundry', in: { ore: 1, coal: 1 }, output: 'steel', time: 10, sides: true }
 };
 
 export const chapters = [

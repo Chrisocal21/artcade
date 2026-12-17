@@ -2,7 +2,7 @@
 // Pure data and functions. The engine in game.js plays it like a level with level.open = true.
 // Building costs materials from hub storage; milestones are paid from storage and unlock machines.
 
-export const WORLD_VERSION = 3;
+export const WORLD_VERSION = 4;
 export const SIZES = {
   small:  { label: 'Small',  w: 64,  h: 40 },
   medium: { label: 'Medium', w: 96,  h: 60 },
@@ -30,7 +30,9 @@ export const PHASES = [
   { name: 'Get digging', ship: { ore: 40 },              unlock: ['smelter'],            note: 'Tap a deposit to build a Miner, then belt the ore to your HUB.' },
   { name: 'First metal', ship: { ingot: 60 },            unlock: ['splitter', 'merger'], note: 'Smelt ore into ingots. Ingots pay for everything you build, so keep them flowing.' },
   { name: 'Scale up',    ship: { ingot: 200 },           unlock: ['press'],              note: 'The best deposits are further out. Belt your way into the dark to find them.' },
-  { name: 'Gear works',  ship: { gear: 60, ingot: 100 }, unlock: [],                     note: 'Press ingots into gears.' }
+  { name: 'Gear works',  ship: { gear: 60, ingot: 100 }, unlock: ['foundry'],            note: 'Press ingots into gears. Coal and steel come next.' },
+  { name: 'Steel age',   ship: { steel: 60 },            unlock: [],                     note: 'Coal sits in black deposits out in the dark. Feed ore into the back of a Foundry and coal into a side.' },
+  { name: 'Heavy industry', ship: { steel: 150, gear: 80 }, unlock: [],                  note: 'Run more Foundries side by side. Steel is the backbone of everything that comes next.' }
 ];
 export const START_TOOLS = ['miner', 'belt', 'erase'];
 
@@ -40,6 +42,7 @@ export const BUILD = [
   { tab: 'Production', id: 'miner',    name: 'Miner',    unlock: -1, desc: 'Sits on an ore deposit and digs. Faster on richer deposits.' },
   { tab: 'Production', id: 'smelter',  name: 'Smelter',  unlock: 0,  desc: 'Iron ore in the back, an ingot out the front.' },
   { tab: 'Production', id: 'press',    name: 'Press',    unlock: 2,  desc: 'Two ingots in, one gear out.' },
+  { tab: 'Production', id: 'foundry',  name: 'Foundry',  unlock: 3,  desc: 'Iron ore and coal in, steel out. Takes lines in the back and both sides.' },
   { tab: 'Logistics',  id: 'belt',     name: 'Belt',     unlock: -1, desc: 'Drag to lay a line. Tap a belt to turn it.' },
   { tab: 'Logistics',  id: 'splitter', name: 'Splitter', unlock: 1,  desc: 'One line in, shared out to the front and both sides.' },
   { tab: 'Logistics',  id: 'merger',   name: 'Merger',   unlock: 1,  desc: 'Joins up to three lines into one.' }
@@ -49,7 +52,7 @@ export const TABS = ['Production', 'Logistics', 'Special'];
 // What each piece costs to build, paid from hub storage. Erasing refunds it in full.
 export const COSTS = {
   hub: {}, belt: { ingot: 1 }, miner: { ingot: 8 }, smelter: { ingot: 10 },
-  splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }
+  splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }, foundry: { ingot: 20, gear: 10 }
 };
 export const START_STORAGE = { ingot: 60 };
 
@@ -140,6 +143,32 @@ export function generateWorld(settings, seed) {
     drops.push({ x, y, loot });
     taken.add(`${x},${y}`);
   }
+
+  // Coal deposits (added in world v4) use their own random stream, so older worlds keep every
+  // deposit and drop they already had and simply gain coal out in the dark.
+  const rc = rng((seed ^ 0x5c0a1) >>> 0);
+  const coalTarget = Math.max(3, Math.round(target * 0.4));
+  const coal = [];
+  const freeAt = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && !taken.has(`${x},${y}`)
+    && !deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 3)
+    && !coal.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 4);
+  // one a short trek past the lit area, so the Steel age never starts with a hunt across the map
+  tries = 0;
+  while (!coal.length && tries++ < 400) {
+    const a = rc() * Math.PI * 2, dist = 12 + rc() * 3;
+    const x = Math.round(hub.x + Math.cos(a) * dist), y = Math.round(hub.y + Math.sin(a) * dist);
+    if (freeAt(x, y)) { coal.push({ x, y, item: 'coal', every: 8 }); taken.add(`${x},${y}`); }
+  }
+  tries = 0;
+  while (coal.length < coalTarget && tries++ < 6000) {
+    const x = 1 + Math.floor(rc() * (w - 2)), y = 1 + Math.floor(rc() * (h - 2));
+    if (near(x, y, 10) || !freeAt(x, y)) continue;
+    const out = Math.hypot(x - hub.x, y - hub.y) / far;
+    const every = out > 0.6 && rc() < 0.5 ? 3 : out > 0.3 && rc() < 0.6 ? 4 : 8;
+    coal.push({ x, y, item: 'coal', every });
+    taken.add(`${x},${y}`);
+  }
+  deposits.push(...coal);
 
   return {
     id: 'open', open: true, name: 'Your factory', drops, landing: { x: hub.x, y: hub.y },

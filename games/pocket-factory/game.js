@@ -57,7 +57,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let history = [];          // previous layouts for Undo
 
   // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
-  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub', 'supplydrop'];
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub', 'supplydrop', 'coal', 'steel', 'foundry'];
   const img = {};
   SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
   const floorImg = new Image();
@@ -285,6 +285,10 @@ export default function createGame({ root, buzz = () => {} }) {
     sim = null;
     if (id === 'open') {
       level = generateWorld(save.open.settings, save.open.seed);
+      // coal added in world v4 never lands under something an older world already built
+      const built = new Set((save.layouts.open || []).filter((p) => p.t !== 'miner').map((p) => key(p.x, p.y)));
+      if (save.open.hub) built.add(key(save.open.hub.x, save.open.hub.y));
+      level.deposits = level.deposits.filter((d) => d.item !== 'coal' || !built.has(key(d.x, d.y)));
       level.tools = toolsFor(save.open.phase);
       level.order = openOrder();
       if (save.open.phase < PHASES.length) level.hint = PHASES[save.open.phase].note;
@@ -448,7 +452,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
   // ---------- World HUD ----------
   // the real game art for each buildable, line icon as fallback
-  const ART = { hub: 'hub', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', splitter: 'splitterhub', merger: 'mergerhub' };
+  const ART = { hub: 'hub', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', foundry: 'foundry', splitter: 'splitterhub', merger: 'mergerhub' };
   const pic = (id, cls) => (ART[id] ? `<img class="${cls}" src="${new URL(`./art/${ART[id]}.png`, import.meta.url).href}" alt="">` : IC[id]);
   function renderHotbar() {
     if (!els.hotbar) return;
@@ -841,9 +845,21 @@ export default function createGame({ root, buzz = () => {} }) {
       return true;
     }
     const m = MACHINES[t.t];
-    if (m && fromBack && type === m.input && t.buf < m.need * 2) { t.buf++; return true; }
+    if (!m) return false;
+    const fromFront = x === t.x + DX[t.d] && y === t.y + DY[t.d];
+    if (m.in) {
+      // Foundry style: any ingredient through the back or either side, up to two batches of each
+      if ((m.sides ? fromFront : !fromBack) || !m.in[type]) return false;
+      if (!t.buf || typeof t.buf !== 'object') t.buf = {};
+      if ((t.buf[type] || 0) >= m.in[type] * 2) return false;
+      t.buf[type] = (t.buf[type] || 0) + 1;
+      return true;
+    }
+    if (fromBack && type === m.input && t.buf < m.need * 2) { t.buf++; return true; }
     return false;
   }
+
+  const canStart = (p, m) => (m.in ? Object.entries(m.in).every(([k, n]) => ((p.buf && p.buf[k]) || 0) >= n) : p.buf >= m.need);
 
   // The one side a belt takes items from: straight from behind, else a single corner.
   // Two lines hitting one belt jam; joining lines needs a Merger.
@@ -889,7 +905,7 @@ export default function createGame({ root, buzz = () => {} }) {
       if (!m) continue;
       if (p.out && pushTo(p.x, p.y, p.d, p.out)) p.out = null;
       if (!p.out) {
-        if (p.prog === 0 && p.buf >= m.need) { p.buf -= m.need; p.prog = 1; }
+        if (p.prog === 0 && canStart(p, m)) { if (m.in) for (const [k, n] of Object.entries(m.in)) p.buf[k] -= n; else p.buf -= m.need; p.prog = 1; }
         else if (p.prog > 0) p.prog++;
         if (p.prog >= m.time) { p.out = m.output; p.prog = 0; }
       }
@@ -1062,7 +1078,7 @@ export default function createGame({ root, buzz = () => {} }) {
         html = `<div class="wh-m-head"><span>Milestone ${o.phase + 1} of ${PHASES.length}</span></div><div class="wh-m-title">${PHASES[o.phase].name}</div>` + Object.entries(needs).map(([item, total]) => {
           const n = have(item), pct = Math.min(100, (n / total) * 100);
           return `<div class="pf-line"><span class="pf-line-name">${nm(item)} in storage</span><span class="pf-line-val"><b>${Math.min(n, total)}</b> / ${total}</span><div class="pf-bar"><div class="pf-bar-fill ${n >= total ? 'ok' : ''}" style="width:${pct}%"></div></div></div>`;
-        }).join('') + `<div class="wh-m-note">${PHASES[o.phase].note}</div><div class="pf-milestone-row"><span class="wh-unlocks"><b>Unlocks:</b> ${PHASES[o.phase].unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t)).join(', ') || 'the finish line'}</span>${ready ? '<button class="pf-btn primary pf-complete" data-act="complete">Complete milestone</button>' : ''}</div>`;
+        }).join('') + `<div class="wh-m-note">${PHASES[o.phase].note}</div><div class="pf-milestone-row"><span class="wh-unlocks"><b>Unlocks:</b> ${PHASES[o.phase].unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t)).join(', ') || (o.phase + 1 < PHASES.length ? `nothing new, next is ${PHASES[o.phase + 1].name}` : 'the finish line')}</span>${ready ? '<button class="pf-btn primary pf-complete" data-act="complete">Complete milestone</button>' : ''}</div>`;
       }
       if (html !== meterHtml) { els.order.innerHTML = html; meterHtml = html; }
       updateStore();
@@ -1089,7 +1105,7 @@ export default function createGame({ root, buzz = () => {} }) {
   // Storage chips in the tool bar
   function updateStore() {
     if (!els.store) return;
-    const items = ['ingot', 'ore', 'gear'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
+    const items = ['ingot', 'ore', 'gear', 'coal', 'steel'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
     const html = `<div class="wh-m-head"><span>${hasHub() ? 'HUB storage' : 'Landing kit'}</span></div><div class="wh-store-row">` + items.map((k) => `<span class="pf-chip-store ${k === 'ingot' && have(k) < 10 ? 'low' : ''}" title="${nm(k)}"><img src="${new URL(`./art/${k}.png`, import.meta.url).href}" alt="${nm(k)}"><b>${have(k)}</b></span>`).join('') + '</div>';
     if (html !== storeHtml) { els.store.innerHTML = html; storeHtml = html; }
   }
@@ -1443,6 +1459,8 @@ export default function createGame({ root, buzz = () => {} }) {
         const g = generateWorld(save.open.settings, save.open.seed);
         save.open.hub = { ...g.landing }; save.open.collected = []; save.open.welcomed = true; save.open.v = WORLD_VERSION;
       }
+      // v3 worlds: coal deposits appear out in the dark, everything else stays as it was
+      if (save.open && save.open.v === 3) save.open.v = WORLD_VERSION;
       if (save.open && save.open.v !== WORLD_VERSION) { save.open = null; save.layouts.open = []; if (save.current === 'open') save.current = null; }
       window.addEventListener('resize', onResize);
       window.addEventListener('keydown', onKey);

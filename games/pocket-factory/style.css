@@ -128,9 +128,9 @@ kbd { position: absolute; bottom: 5px; right: 8px; font: 800 11px system-ui; col
 .wh-milestone .pf-bar-fill { border-radius: 6px; background: linear-gradient(180deg, #ffd36e, #f2a93b 50%, #d9861f); box-shadow: 0 0 6px rgba(242,169,59,.5); }
 .wh-unlocks { font-size: 14.5px; color: #e6dfd4; }
 .wh-unlocks b { color: #fff; font-weight: 800; }
-.wh-store { position: absolute; top: 16px; right: 90px; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-.wh-store-row { display: flex; gap: 8px; }
-.wh-store .pf-chip-store { padding: 8px 16px 8px 10px; gap: 10px; min-width: 96px; }
+.wh-store { position: absolute; top: 16px; right: 90px; max-width: calc(100% - 560px); padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.wh-store-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.wh-store .pf-chip-store { padding: 8px 14px 8px 10px; gap: 10px; min-width: 88px; }
 .wh-store .pf-chip-store img { width: 32px; height: 32px; transform: scale(2.7); } /* item art sits small in the middle of its tile */
 .wh-store .pf-chip-store b { font-size: 21px; font-weight: 800; color: #fff; }
 .wh-store .pf-chip-store.low b { color: #ff9a70; }
@@ -140,14 +140,14 @@ kbd { position: absolute; bottom: 5px; right: 8px; font: 800 11px system-ui; col
 
 .wh-bottom { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none; }
 .wh-bottom > * { pointer-events: auto; }
-.wh-group { display: flex; gap: 10px; }
-.wh-hotbar { display: flex; gap: 8px; padding: 10px; }
-.wh-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 86px; height: 78px; color: #f3ede4; font-size: 14px; font-weight: 700; }
+.wh-group { display: flex; gap: 10px; flex: none; }
+.wh-hotbar { display: flex; gap: 8px; padding: 10px; flex: 0 1 auto; min-width: 0; }
+.wh-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 1 auto; width: 86px; min-width: 52px; height: 78px; container-type: inline-size; color: #f3ede4; font-size: 14px; font-weight: 700; }
 .wh-slot svg { width: 26px; height: 26px; }
 .wh-slot.on { color: #fff; }
 .wh-slot kbd { left: 10px; right: auto; top: 6px; bottom: auto; font-size: 12px; color: rgba(255,255,255,.75); }
 .wh-cost { position: absolute; top: 5px; right: 10px; font-size: 13px; font-weight: 800; color: #f2a93b; }
-.wh-buildbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 92px; height: 78px; color: #22170a; font-size: 17px; font-weight: 800; margin-left: 2px; }
+.wh-buildbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 0 92px; width: 92px; height: 78px; color: #22170a; font-size: 17px; font-weight: 800; margin-left: 2px; }
 .wh-buildbtn svg { width: 30px; height: 30px; }
 .wh-buildbtn kbd { bottom: 6px; right: 9px; font-size: 12px; color: rgba(34,23,10,.6); }
 
@@ -183,19 +183,26 @@ body:has(.pf-world) .pause-btn::before { content: ''; position: absolute; inset:
 @media (max-width: 1150px) {
   .wh-btn:not(#pf-speed) span { display: none; }
   .wh-slot { width: 72px; }
+  .wh-buildbtn { flex-basis: 80px; width: 80px; }
   .wh-slot span { font-size: 11px; }
   .wh-milestone { width: 300px; }
   .wh-m-title { font-size: 22px; }
+  .wh-store { max-width: calc(100% - 500px); }
+  .wh-store .pf-chip-store { min-width: 0; padding: 6px 10px 6px 8px; gap: 8px; }
+  .wh-store .pf-chip-store img { width: 26px; height: 26px; }
+  .wh-store .pf-chip-store b { font-size: 18px; }
 }
 @media (max-width: 900px) {
   .wh-slot span, .wh-buildbtn span { display: none; }
-  .wh-slot, .wh-buildbtn { width: 58px; height: 58px; }
+  .wh-slot { width: 58px; height: 58px; }
+  .wh-buildbtn { flex-basis: 58px; width: 58px; height: 58px; }
   .wh-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (min-aspect-ratio: 16/9) and (min-width: 1500px) {
   .wh-slot { width: 96px; height: 86px; }
-  .wh-buildbtn { width: 100px; height: 86px; }
+  .wh-buildbtn { flex-basis: 100px; width: 100px; height: 86px; }
   .wh-milestone { width: 400px; }
+  .wh-store { max-width: calc(100% - 600px); }
   .wh-slot .wh-slot-art { width: 50px; height: 50px; }
 }
 .wh-slot-art { width: 42px; height: 42px; object-fit: contain; margin-top: -4px; }
@@ -205,3 +212,8 @@ body:has(.pf-world) .pause-btn::before { content: ''; position: absolute; inset:
 .wh-lock { position: absolute; right: -8px; bottom: -6px; width: 30px; height: 30px; border-radius: 50%; background: #1d1c1a; box-shadow: 0 0 0 1.5px rgba(196,140,80,.5), 0 2px 4px rgba(0,0,0,.6); display: grid; place-items: center; }
 .wh-lock svg { width: 16px; height: 16px; color: #e6dfd4; }
 @media (max-width: 900px) { .wh-slot-art { width: 36px; height: 36px; margin: 0; } }
+
+/* As more machines unlock the hotbar squeezes to fit, and narrow slots drop their name */
+.wh-slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+@container (max-width: 76px) { .wh-slot span { font-size: 11.5px; padding: 0 2px; } }
+@container (max-width: 54px) { .wh-slot span { display: none; } .wh-slot-art { margin-top: 6px; } }
