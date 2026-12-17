@@ -2,7 +2,7 @@
 // Pure data and functions. The engine in game.js plays it like a level with level.open = true.
 // Building costs materials from hub storage; milestones are paid from storage and unlock machines.
 
-export const WORLD_VERSION = 2;
+export const WORLD_VERSION = 3;
 export const SIZES = {
   small:  { label: 'Small',  w: 64,  h: 40 },
   medium: { label: 'Medium', w: 96,  h: 60 },
@@ -27,16 +27,28 @@ export const DEFAULTS = { size: 'medium', richness: 'normal', deposits: 'normal'
 
 // Milestones, like the HUB in Satisfactory: pay these from storage, unlock those
 export const PHASES = [
-  { name: 'Get digging', ship: { ore: 40 },              unlock: ['smelter'],            note: 'Tap a deposit to build a Miner, then belt the ore to your hub. Everything the hub receives goes into storage.' },
+  { name: 'Get digging', ship: { ore: 40 },              unlock: ['smelter'],            note: 'Tap a deposit to build a Miner, then belt the ore to your HUB.' },
   { name: 'First metal', ship: { ingot: 60 },            unlock: ['splitter', 'merger'], note: 'Smelt ore into ingots. Ingots pay for everything you build, so keep them flowing.' },
   { name: 'Scale up',    ship: { ingot: 200 },           unlock: ['press'],              note: 'The best deposits are further out. Belt your way into the dark to find them.' },
   { name: 'Gear works',  ship: { gear: 60, ingot: 100 }, unlock: [],                     note: 'Press ingots into gears.' }
 ];
 export const START_TOOLS = ['miner', 'belt', 'erase'];
 
+// The build menu, like Satisfactory's: tabs, and when each piece unlocks (milestone index, -1 = from the start)
+export const BUILD = [
+  { tab: 'Special',    id: 'hub',      name: 'HUB',      unlock: -1, desc: 'Your base. Everything it receives goes into storage. Build it first.' },
+  { tab: 'Production', id: 'miner',    name: 'Miner',    unlock: -1, desc: 'Sits on an ore deposit and digs. Faster on richer deposits.' },
+  { tab: 'Production', id: 'smelter',  name: 'Smelter',  unlock: 0,  desc: 'Iron ore in the back, an ingot out the front.' },
+  { tab: 'Production', id: 'press',    name: 'Press',    unlock: 2,  desc: 'Two ingots in, one gear out.' },
+  { tab: 'Logistics',  id: 'belt',     name: 'Belt',     unlock: -1, desc: 'Drag to lay a line. Tap a belt to turn it.' },
+  { tab: 'Logistics',  id: 'splitter', name: 'Splitter', unlock: 1,  desc: 'One line in, shared out to the front and both sides.' },
+  { tab: 'Logistics',  id: 'merger',   name: 'Merger',   unlock: 1,  desc: 'Joins up to three lines into one.' }
+];
+export const TABS = ['Production', 'Logistics', 'Special'];
+
 // What each piece costs to build, paid from hub storage. Erasing refunds it in full.
 export const COSTS = {
-  belt: { ingot: 1 }, miner: { ingot: 8 }, smelter: { ingot: 10 },
+  hub: {}, belt: { ingot: 1 }, miner: { ingot: 8 }, smelter: { ingot: 10 },
   splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }
 };
 export const START_STORAGE = { ingot: 60 };
@@ -98,7 +110,8 @@ export function generateWorld(settings, seed) {
     taken.add(`${x},${y}`);
   }
 
-  // Rock clusters to route around
+  // No rocks any more: the ground is open, only ore and special items sit on it.
+  // (Rock generation still runs so older worlds keep the same random sequence for anything placed after it.)
   const walls = [];
   const clusters = Math.round((w * h) / 70);
   for (let c = 0; c < clusters; c++) {
@@ -107,13 +120,29 @@ export function generateWorld(settings, seed) {
     for (let i = 0; i < len; i++) {
       const k = `${x},${y}`;
       const besideDeposit = deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) <= 1);
-      if (x >= 0 && y >= 0 && x < w && y < h && !taken.has(k) && !near(x, y, 3) && !besideDeposit) { walls.push([x, y]); taken.add(k); }
+      if (x >= 0 && y >= 0 && x < w && y < h && !taken.has(k) && !near(x, y, 3) && !besideDeposit) { /* rock removed */ }
       if (r() < 0.5) x += r() < 0.5 ? 1 : -1; else y += r() < 0.5 ? 1 : -1;
     }
   }
 
+  // Supply drops: crashed crates of materials. Small ones near the landing, big ones far out.
+  const drops = [];
+  const dropTarget = Math.max(5, Math.round((w * h) / 380));
+  tries = 0;
+  while (drops.length < dropTarget && tries++ < 4000) {
+    const x = 1 + Math.floor(r() * (w - 2)), y = 1 + Math.floor(r() * (h - 2));
+    if (near(x, y, 6) || taken.has(`${x},${y}`)) continue;
+    if (drops.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 8)) continue;
+    const out = Math.hypot(x - hub.x, y - hub.y) / far;
+    const ingot = Math.round((20 + out * 140 + r() * 30) / 5) * 5;
+    const loot = { ingot };
+    if (out > 0.45 && r() < 0.6) loot.gear = Math.round((5 + out * 30) / 5) * 5;
+    drops.push({ x, y, loot });
+    taken.add(`${x},${y}`);
+  }
+
   return {
-    id: 'open', open: true, name: 'Your factory',
+    id: 'open', open: true, name: 'Your factory', drops, landing: { x: hub.x, y: hub.y },
     hint: 'Build at your own pace. Your factory never stops.',
     w, h, deposits, walls,
     delivery: { x: hub.x, y: hub.y, item: null },
