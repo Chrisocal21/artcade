@@ -57,7 +57,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let history = [];          // previous layouts for Undo
 
   // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
-  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal'];
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub'];
   const img = {};
   SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
   const floorImg = new Image();
@@ -448,7 +448,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
   // ---------- World HUD ----------
   // the real game art for each buildable, line icon as fallback
-  const ART = { hub: 'delivery', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', splitter: 'splitterhub', merger: 'mergerhub' };
+  const ART = { hub: 'hub', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', splitter: 'splitterhub', merger: 'mergerhub' };
   const pic = (id, cls) => (ART[id] ? `<img class="${cls}" src="${new URL(`./art/${ART[id]}.png`, import.meta.url).href}" alt="">` : IC[id]);
   function renderHotbar() {
     if (!els.hotbar) return;
@@ -1314,7 +1314,11 @@ export default function createGame({ root, buzz = () => {} }) {
       } else drawMinerStandIn(ctx, cx(p.x), cy(p.y), cell, p.d, dep);
     }
     const wrong = sim && sim.tick - sim.wrongAt < 4;
-    if (level.delivery && ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
+    // the HUB is drawn a little larger than a tile so its ports meet the belts and it reads as the base
+    if (level.delivery) {
+      if (ok('hub')) sprite(ctx, 'hub', cx(level.delivery.x), cy(level.delivery.y), cell, 0, false, 1.18);
+      else if (ok('delivery')) sprite(ctx, 'delivery', cx(level.delivery.x), cy(level.delivery.y), cell);
+    }
     // badge showing what this drop-off wants
     const want = level.open ? null : orderOf(level)[0].item;
     if (want && want !== 'ingot' && ok(want)) {
