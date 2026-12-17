@@ -1,10 +1,12 @@
-// Open Factory: a generated world you build at your own pace.
+// Your factory: one big generated world you build at your own pace, like Satisfactory seen from above.
 // Pure data and functions. The engine in game.js plays it like a level with level.open = true.
+// Building costs materials from hub storage; milestones are paid from storage and unlock machines.
 
+export const WORLD_VERSION = 2;
 export const SIZES = {
-  small:  { label: 'Small',  w: 26, h: 16 },
-  medium: { label: 'Medium', w: 36, h: 22 },
-  large:  { label: 'Large',  w: 48, h: 30 }
+  small:  { label: 'Small',  w: 64,  h: 40 },
+  medium: { label: 'Medium', w: 96,  h: 60 },
+  large:  { label: 'Huge',   w: 128, h: 80 }
 };
 export const RICHNESS = {
   poor:   { label: 'Poor',   weights: [[8, 0.75], [4, 0.22], [3, 0.03]] },
@@ -23,14 +25,21 @@ export const PACE = {
 };
 export const DEFAULTS = { size: 'medium', richness: 'normal', deposits: 'normal', pace: 'normal' };
 
-// Milestones, like Space Elevator phases: ship these, unlock those
+// Milestones, like the HUB in Satisfactory: pay these from storage, unlock those
 export const PHASES = [
-  { name: 'Get digging',  ship: { ore: 40 },    unlock: ['smelter'],            note: 'Mine iron ore and belt it to the hub.' },
-  { name: 'First metal',  ship: { ingot: 100 }, unlock: ['splitter', 'merger'], note: 'Smelt ore into ingots.' },
-  { name: 'Scale up',     ship: { ingot: 300 }, unlock: ['press'],              note: 'More Miners, more Smelters. Split and merge lines.' },
-  { name: 'Gear works',   ship: { gear: 120 },  unlock: [],                     note: 'Press ingots into gears.' }
+  { name: 'Get digging', ship: { ore: 40 },              unlock: ['smelter'],            note: 'Tap a deposit to build a Miner, then belt the ore to your hub. Everything the hub receives goes into storage.' },
+  { name: 'First metal', ship: { ingot: 60 },            unlock: ['splitter', 'merger'], note: 'Smelt ore into ingots. Ingots pay for everything you build, so keep them flowing.' },
+  { name: 'Scale up',    ship: { ingot: 200 },           unlock: ['press'],              note: 'The best deposits are further out. Belt your way into the dark to find them.' },
+  { name: 'Gear works',  ship: { gear: 60, ingot: 100 }, unlock: [],                     note: 'Press ingots into gears.' }
 ];
 export const START_TOOLS = ['miner', 'belt', 'erase'];
+
+// What each piece costs to build, paid from hub storage. Erasing refunds it in full.
+export const COSTS = {
+  belt: { ingot: 1 }, miner: { ingot: 8 }, smelter: { ingot: 10 },
+  splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }
+};
+export const START_STORAGE = { ingot: 60 };
 
 export function phaseNeeds(i, pace) {
   const p = PHASES[i];
@@ -67,40 +76,45 @@ export function generateWorld(settings, seed) {
   const near = (x, y, d) => Math.abs(x - hub.x) <= d && Math.abs(y - hub.y) <= d;
   const pick = (weights) => { let v = r(); for (const [e, p] of weights) { if ((v -= p) <= 0) return e; } return weights[0][0]; };
 
-  // Ore deposits: spread out, kept off the hub and the map edge
+  // Ore deposits: spread out, kept off the hub and the map edge. The further out, the richer.
   const deposits = [];
-  const target = Math.max(4, Math.round((w * h) / DEPOSITS[s.deposits].per));
-  let tries = 0;
-  while (deposits.length < target && tries++ < 4000) {
-    const x = 1 + Math.floor(r() * (w - 2)), y = 1 + Math.floor(r() * (h - 2));
-    if (near(x, y, 3)) continue;
-    if (deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 3)) continue;
-    deposits.push({ x, y, item: 'ore', every: pick(RICHNESS[s.richness].weights) });
-    taken.add(`${x},${y}`);
-  }
-  // Always give a normal deposit close to the hub so the first minute is not a long walk
-  if (!deposits.some((d) => Math.abs(d.x - hub.x) + Math.abs(d.y - hub.y) <= 7)) {
-    const d = { x: hub.x - 5, y: hub.y - 2, item: 'ore', every: 8 };
+  const target = Math.max(6, Math.round((w * h) / DEPOSITS[s.deposits].per));
+  const far = Math.hypot(w / 2, h / 2);
+  // two normal deposits close to the hub so the first minutes are not a long trek
+  for (const [dx, dy] of [[-5, -2], [4, 4]]) {
+    const d = { x: hub.x + dx, y: hub.y + dy, item: 'ore', every: 8 };
     deposits.push(d); taken.add(`${d.x},${d.y}`);
+  }
+  let tries = 0;
+  while (deposits.length < target && tries++ < 8000) {
+    const x = 1 + Math.floor(r() * (w - 2)), y = 1 + Math.floor(r() * (h - 2));
+    if (near(x, y, 7)) continue;
+    if (deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 4)) continue;
+    let every = pick(RICHNESS[s.richness].weights);
+    const out = Math.hypot(x - hub.x, y - hub.y) / far;          // 0 at the hub, 1 at the corners
+    if (every > 3 && r() < out * 0.8) every = every === 8 ? 4 : 3;  // upgrade richness further out
+    if (out < 0.25 && every === 3) every = 4;                       // no very rich deposits right next door
+    deposits.push({ x, y, item: 'ore', every });
+    taken.add(`${x},${y}`);
   }
 
   // Rock clusters to route around
   const walls = [];
-  const clusters = Math.round((w * h) / 90);
+  const clusters = Math.round((w * h) / 70);
   for (let c = 0; c < clusters; c++) {
     let x = Math.floor(r() * w), y = Math.floor(r() * h);
-    const len = 2 + Math.floor(r() * 5);
+    const len = 2 + Math.floor(r() * (r() < 0.2 ? 14 : 6));   // mostly small outcrops, some long ridges
     for (let i = 0; i < len; i++) {
       const k = `${x},${y}`;
       const besideDeposit = deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) <= 1);
-      if (x >= 0 && y >= 0 && x < w && y < h && !taken.has(k) && !near(x, y, 2) && !besideDeposit) { walls.push([x, y]); taken.add(k); }
+      if (x >= 0 && y >= 0 && x < w && y < h && !taken.has(k) && !near(x, y, 3) && !besideDeposit) { walls.push([x, y]); taken.add(k); }
       if (r() < 0.5) x += r() < 0.5 ? 1 : -1; else y += r() < 0.5 ? 1 : -1;
     }
   }
 
   return {
-    id: 'open', open: true, name: 'Open Factory',
-    hint: 'Build at your own pace. Your factory never stops: ship what the hub asks for to reach the next milestone.',
+    id: 'open', open: true, name: 'Your factory',
+    hint: 'Build at your own pace. Your factory never stops.',
     w, h, deposits, walls,
     delivery: { x: hub.x, y: hub.y, item: null },
     par: Infinity

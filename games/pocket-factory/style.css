@@ -79,3 +79,16 @@
 .pf-chip.on { background: #f2a93b; color: #1a1408; }
 .pf-seed { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 800; padding: 0 6px; }
 .pf-warn { color: #e0a07a; margin: 0; }
+/* World HUD */
+.pf-tool { position: relative; }
+.pf-cost { position: absolute; top: 4px; right: 6px; font-size: 11px; font-weight: 800; color: #f2a93b; background: rgba(0,0,0,.45); border-radius: 999px; padding: 1px 6px; line-height: 1.3; }
+.pf-store { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.pf-chip-store { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.pf-chip-store img { width: 30px; height: 30px; object-fit: contain; }
+.pf-chip-store b { font-size: 17px; }
+.pf-chip-store.low b { color: #e0a07a; }
+.pf-milestone-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pf-complete { padding: 8px 14px; font-size: 14px; min-height: 0; animation: pf-pulse 1.4s ease-in-out infinite; }
+@keyframes pf-pulse { 50% { box-shadow: 0 0 0 6px rgba(242,169,59,.25); } }
+.pf-menu-btns { flex-wrap: wrap; }
+.pf-result-card .muted br { content: ''; display: block; margin-top: 6px; }
