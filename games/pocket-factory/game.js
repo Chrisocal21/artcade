@@ -1062,7 +1062,7 @@ export default function createGame({ root, buzz = () => {} }) {
         html = `<div class="wh-m-head"><span>Milestone ${o.phase + 1} of ${PHASES.length}</span></div><div class="wh-m-title">${PHASES[o.phase].name}</div>` + Object.entries(needs).map(([item, total]) => {
           const n = have(item), pct = Math.min(100, (n / total) * 100);
           return `<div class="pf-line"><span class="pf-line-name">${nm(item)} in storage</span><span class="pf-line-val"><b>${Math.min(n, total)}</b> / ${total}</span><div class="pf-bar"><div class="pf-bar-fill ${n >= total ? 'ok' : ''}" style="width:${pct}%"></div></div></div>`;
-        }).join('') + `<div class="wh-m-note">${PHASES[o.phase].note}</div><div class="pf-milestone-row"><span class="pf-bonus">Unlocks: ${PHASES[o.phase].unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t)).join(', ') || 'the finish line'}</span>${ready ? '<button class="pf-btn primary pf-complete" data-act="complete">Complete milestone</button>' : ''}</div>`;
+        }).join('') + `<div class="wh-m-note">${PHASES[o.phase].note}</div><div class="pf-milestone-row"><span class="wh-unlocks"><b>Unlocks:</b> ${PHASES[o.phase].unlock.map((t) => (t === 'splitter' ? 'Splitter' : t === 'merger' ? 'Merger' : MACHINES[t]?.name || t)).join(', ') || 'the finish line'}</span>${ready ? '<button class="pf-btn primary pf-complete" data-act="complete">Complete milestone</button>' : ''}</div>`;
       }
       if (html !== meterHtml) { els.order.innerHTML = html; meterHtml = html; }
       updateStore();
