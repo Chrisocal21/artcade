@@ -57,7 +57,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let history = [];          // previous layouts for Undo
 
   // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
-  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub'];
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub', 'supplydrop'];
   const img = {};
   SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
   const floorImg = new Image();
@@ -1273,9 +1273,10 @@ export default function createGame({ root, buzz = () => {} }) {
         const d = level.drops[i];
         if (!seen(d.x, d.y)) continue;
         const x = cx(d.x), y = cy(d.y);
-        ctx.strokeStyle = `rgba(242,169,59,${0.35 + pulse * 0.45})`; ctx.lineWidth = Math.max(2, cell * 0.05);
-        ctx.beginPath(); ctx.arc(x, y, cell * (0.46 + pulse * 0.06), 0, 7); ctx.stroke();
-        if (ok('crates')) sprite(ctx, 'crates', x, y, cell, 0, false, 0.85);
+        if (ok('supplydrop')) sprite(ctx, 'supplydrop', x, y, cell, 0, false, 1.2);
+        else if (ok('crates')) sprite(ctx, 'crates', x, y, cell, 0, false, 0.85);
+        ctx.strokeStyle = `rgba(242,169,59,${0.3 + pulse * 0.45})`; ctx.lineWidth = Math.max(2, cell * 0.05);
+        ctx.beginPath(); ctx.arc(x, y, cell * (0.68 + pulse * 0.08), 0, 7); ctx.stroke();
       }
       // landing site marker until the HUB is down
       if (!level.delivery) {
