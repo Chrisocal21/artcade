@@ -134,6 +134,11 @@ kbd { position: absolute; bottom: 5px; right: 8px; font: 800 11px system-ui; col
 .wh-store .pf-chip-store img { width: 32px; height: 32px; transform: scale(2.7); } /* item art sits small in the middle of its tile */
 .wh-store .pf-chip-store b { font-size: 21px; font-weight: 800; color: #fff; }
 .wh-store .pf-chip-store.low b { color: #ff9a70; }
+.wh-store { cursor: pointer; }
+.wh-store .wh-m-head { display: flex; align-items: baseline; gap: 10px; }
+.wh-store-more { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; color: rgba(243,237,228,.55); }
+.wh-chip-n { display: flex; flex-direction: column; line-height: 1.05; }
+.wh-chip-n small { font-size: 11px; font-weight: 800; color: #8fd6a4; margin-top: 2px; }
 
 .wh-toast { position: absolute; top: 18px; left: 50%; transform: translate(-50%, -12px); max-width: 44%; padding: 14px 22px; color: #f3ede4; font-weight: 700; font-size: 15px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 3; }
 .wh-toast.show { opacity: 1; transform: translate(-50%, 0); }

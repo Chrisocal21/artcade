@@ -41,7 +41,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let gesture = null, pendingTap = null;
   let wallSet = new Set(), depMap = new Map();
   let fog = null, fogCanvas = null, fogDirty = true;   // world: which tiles you have uncovered
-  let meterHtml = '', storeHtml = '';
+  let meterHtml = '', storeHtml = '', storeAll = false;
   let buildTab = 'Production', dropMap = new Map(), toastTimer = null;
   let level = null;          // current level data
   let pieces = new Map();    // "x,y" -> { t, x, y, d, ... }
@@ -321,7 +321,7 @@ export default function createGame({ root, buzz = () => {} }) {
           <button class="wh-btn" data-act="menu" aria-label="Menu">${IC.menu}</button>
           <div class="wh-panel wh-milestone" id="pf-order"></div>
         </div>
-        <div class="wh-panel wh-store" id="pf-store"></div>
+        <div class="wh-panel wh-store" id="pf-store" role="button" aria-label="HUB storage, tap to show everything"></div>
         <div class="wh-toast" id="pf-toast"></div>
         <div class="wh-bottom">
           <div class="wh-group">
@@ -417,6 +417,7 @@ export default function createGame({ root, buzz = () => {} }) {
       if (act === 'build') { buzz(); toggleBuild(); }
       if (act === 'home') { buzz(); recenter(); }
       if (act === 'fullscreen') { buzz(); toggleFullscreen(); }
+      if (e.target.closest('#pf-store') && world()) { buzz(); storeAll = !storeAll; updateStore(); }
       const tab = e.target.closest('[data-tab]')?.dataset.tab;
       if (tab) { buzz(); buildTab = tab; renderBuild(); }
       const pick = e.target.closest('[data-pick]');
@@ -816,6 +817,7 @@ export default function createGame({ root, buzz = () => {} }) {
     if (level.open) {
       save.open.storage[type] = have(type) + 1;
       save.open.lifetime[type] = (save.open.lifetime[type] || 0) + 1;
+      (sim.arrived || (sim.arrived = [])).push({ t: sim.tick, type });
       return;
     }
     if (wants(type)) { sim.deliveries.push({ t: sim.tick, type }); sim.shipped[type] = (sim.shipped[type] || 0) + 1; }
@@ -922,6 +924,11 @@ export default function createGame({ root, buzz = () => {} }) {
         }
         else if (p.prog > 0) p.prog++;
         if (p.prog >= m.time) { p.out = p.making || m.output; p.outLeft = (m.make || 1) - 1; p.prog = 0; }
+      }
+      // a two-ingredient machine sitting on half a batch counts how long it has been starved
+      if (m.in) {
+        const partial = p.buf && typeof p.buf === 'object' && Object.values(p.buf).some((v) => v > 0);
+        p.wait = !p.out && p.prog === 0 && partial && !canStart(p, m) ? (p.wait || 0) + 1 : 0;
       }
     }
 
@@ -1119,8 +1126,20 @@ export default function createGame({ root, buzz = () => {} }) {
   // Storage chips in the tool bar
   function updateStore() {
     if (!els.store) return;
-    const items = ['ingot', 'ore', 'gear', 'coal', 'steel', 'copper', 'copperingot', 'wire'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
-    const html = `<div class="wh-m-head"><span>${hasHub() ? 'HUB storage' : 'Landing kit'}</span></div><div class="wh-store-row">` + items.map((k) => `<span class="pf-chip-store ${k === 'ingot' && have(k) < 10 ? 'low' : ''}" title="${nm(k)}"><img src="${new URL(`./art/${k}.png`, import.meta.url).href}" alt="${nm(k)}"><b>${have(k)}</b></span>`).join('') + '</div>';
+    // arrivals over the last WINDOW ticks, shown as items per minute
+    const arr = sim && sim.arrived ? (sim.arrived = sim.arrived.filter((d) => sim.tick - d.t < WINDOW)) : [];
+    const rate = (k) => Math.round(arr.filter((d) => d.type === k).length * (240 / WINDOW));
+    const all = ['ingot', 'ore', 'gear', 'coal', 'steel', 'copper', 'copperingot', 'wire'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
+    // by default only what matters now: iron ingots, anything arriving, anything the milestone needs, and build materials on hand
+    const needs = PHASES[save.open.phase] ? phaseNeeds(save.open.phase, save.open.settings.pace) : {};
+    const keyItem = (k) => k === 'ingot' || rate(k) > 0 || needs[k] || (['gear', 'steel'].includes(k) && have(k) > 0);
+    const items = storeAll ? all : all.filter(keyItem);
+    const hidden = all.length - items.length;
+    const more = hidden ? `<span class="wh-store-more">+${hidden} more</span>` : storeAll && all.some((k) => !keyItem(k)) ? '<span class="wh-store-more">less</span>' : '';
+    const html = `<div class="wh-m-head"><span>${hasHub() ? 'HUB storage' : 'Landing kit'}</span>${more}</div><div class="wh-store-row">` + items.map((k) => {
+      const r = rate(k);
+      return `<span class="pf-chip-store ${k === 'ingot' && have(k) < 10 ? 'low' : ''}" title="${nm(k)}"><img src="${new URL(`./art/${k}.png`, import.meta.url).href}" alt="${nm(k)}"><span class="wh-chip-n"><b>${have(k)}</b>${r ? `<small>+${r}/min</small>` : ''}</span></span>`;
+    }).join('') + '</div>';
     if (html !== storeHtml) { els.store.innerHTML = html; storeHtml = html; }
   }
 
@@ -1381,6 +1400,16 @@ export default function createGame({ root, buzz = () => {} }) {
       ctx.fillStyle = 'rgba(10,12,18,0.7)'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill();
       if (p.prog) { ctx.fillStyle = '#f2a93b'; rr(ctx, sx, sy, cell * 0.6 * (p.prog / m.time), cell * 0.07, cell * 0.035); ctx.fill(); }
       else if (p.out) { ctx.fillStyle = '#8fd6a4'; rr(ctx, sx, sy, cell * 0.6, cell * 0.07, cell * 0.035); ctx.fill(); }
+      // starved for 3 seconds or more: a pulsing badge of the missing ingredient
+      if (m.in && p.wait > 12) {
+        const miss = Object.entries(m.in).find(([k, n]) => ((p.buf && p.buf[k]) || 0) < n)?.[0];
+        if (miss && ok(miss)) {
+          const bx = cx(p.x) + cell * 0.3, by = cy(p.y) - cell * 0.32, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+          ctx.fillStyle = 'rgba(28,26,24,0.94)'; ctx.beginPath(); ctx.arc(bx, by, cell * 0.17, 0, 7); ctx.fill();
+          ctx.strokeStyle = `rgba(242,${120 + pulse * 60},59,${0.6 + pulse * 0.4})`; ctx.lineWidth = Math.max(1.5, cell * 0.028); ctx.stroke();
+          sprite(ctx, miss, bx, by, cell, 0, false, 0.55);
+        }
+      }
     }
 
     // Mergers
