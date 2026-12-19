@@ -57,7 +57,7 @@ export default function createGame({ root, buzz = () => {} }) {
   let history = [];          // previous layouts for Undo
 
   // Tile art (ChatGPT tile sheet, sliced). Simple shapes are drawn until images load.
-  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub', 'supplydrop', 'coal', 'steel', 'foundry'];
+  const SPRITES = ['belt', 'corner', 'tee', 'sidemerge', 'fullmerge', 'bridge', 'endcap', 'smelter', 'splitter', 'splitter3', 'merger', 'assembler', 'source', 'delivery', 'pillar', 'crates', 'ore', 'ingot', 'gear', 'mergerhub', 'splitterhub', 'miner', 'deposit-ore', 'deposit-coal', 'hub', 'supplydrop', 'coal', 'steel', 'foundry', 'copper', 'copperingot', 'wire', 'deposit-copper', 'wiremill'];
   const img = {};
   SPRITES.forEach((n) => { const i = new Image(); i.src = new URL(`./art/${n}.png`, import.meta.url).href; img[n] = i; });
   const floorImg = new Image();
@@ -122,6 +122,9 @@ export default function createGame({ root, buzz = () => {} }) {
       if (p.out) o.out = p.out;
       if (p.hold) o.hold = p.hold;
       if (p.rr) o.rr = p.rr;
+      if (p.feed) o.feed = p.feed;
+      if (p.making) o.making = p.making;
+      if (p.outLeft) o.outLeft = p.outLeft;
       return o;
     });
     save.open.fog = fogToStr();
@@ -256,7 +259,7 @@ export default function createGame({ root, buzz = () => {} }) {
   // A level's order sheet: rate lines to hold, plus an optional total to ship. Falls back to the old single goal.
   const orderOf = (l) => l.order || [{ item: l.delivery.item, rate: l.goal }];
   const wants = (type) => orderOf(level).some((o) => o.item === type);
-  const NAMES = { ore: 'Iron ore', ingot: 'Ingots', gear: 'Gears', coal: 'Coal', steel: 'Steel' };
+  const NAMES = { ore: 'Iron ore', ingot: 'Iron ingots', gear: 'Gears', coal: 'Coal', steel: 'Steel', copper: 'Copper ore', copperingot: 'Copper ingots', wire: 'Wire' };
   const nm = (i) => NAMES[i] || ITEMS[i]?.name || i;
 
   function bonusText(b) {
@@ -285,10 +288,10 @@ export default function createGame({ root, buzz = () => {} }) {
     sim = null;
     if (id === 'open') {
       level = generateWorld(save.open.settings, save.open.seed);
-      // coal added in world v4 never lands under something an older world already built
+      // coal (world v4) and copper (v5) never land under something an older world already built
       const built = new Set((save.layouts.open || []).filter((p) => p.t !== 'miner').map((p) => key(p.x, p.y)));
       if (save.open.hub) built.add(key(save.open.hub.x, save.open.hub.y));
-      level.deposits = level.deposits.filter((d) => d.item !== 'coal' || !built.has(key(d.x, d.y)));
+      level.deposits = level.deposits.filter((d) => !d.late || !built.has(key(d.x, d.y)));
       level.tools = toolsFor(save.open.phase);
       level.order = openOrder();
       if (save.open.phase < PHASES.length) level.hint = PHASES[save.open.phase].note;
@@ -452,7 +455,7 @@ export default function createGame({ root, buzz = () => {} }) {
 
   // ---------- World HUD ----------
   // the real game art for each buildable, line icon as fallback
-  const ART = { hub: 'hub', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', foundry: 'foundry', splitter: 'splitterhub', merger: 'mergerhub' };
+  const ART = { hub: 'hub', miner: 'miner', belt: 'belt', smelter: 'smelter', press: 'assembler', foundry: 'foundry', wiremill: 'wiremill', splitter: 'splitterhub', merger: 'mergerhub' };
   const pic = (id, cls) => (ART[id] ? `<img class="${cls}" src="${new URL(`./art/${ART[id]}.png`, import.meta.url).href}" alt="">` : IC[id]);
   function renderHotbar() {
     if (!els.hotbar) return;
@@ -855,7 +858,13 @@ export default function createGame({ root, buzz = () => {} }) {
       t.buf[type] = (t.buf[type] || 0) + 1;
       return true;
     }
-    if (fromBack && type === m.input && t.buf < m.need * 2) { t.buf++; return true; }
+    if (!fromBack || t.buf >= m.need * 2) return false;
+    if (m.recipes) {
+      // one ore at a time: a different ore waits until the last batch has gone in
+      if (!m.recipes[type] || (t.buf > 0 && t.feed !== type)) return false;
+      t.feed = type; t.buf++; return true;
+    }
+    if (type === m.input) { t.buf++; return true; }
     return false;
   }
 
@@ -903,11 +912,16 @@ export default function createGame({ root, buzz = () => {} }) {
     for (const p of pieces.values()) {
       const m = MACHINES[p.t];
       if (!m) continue;
-      if (p.out && pushTo(p.x, p.y, p.d, p.out)) p.out = null;
+      // a machine that makes more than one (the Wire mill) sends them out one per tick
+      if (p.out && pushTo(p.x, p.y, p.d, p.out)) { if (p.outLeft > 0) p.outLeft--; else p.out = null; }
       if (!p.out) {
-        if (p.prog === 0 && canStart(p, m)) { if (m.in) for (const [k, n] of Object.entries(m.in)) p.buf[k] -= n; else p.buf -= m.need; p.prog = 1; }
+        if (p.prog === 0 && canStart(p, m)) {
+          if (m.in) for (const [k, n] of Object.entries(m.in)) p.buf[k] -= n; else p.buf -= m.need;
+          p.making = m.recipes ? m.recipes[p.feed] || m.output : m.output;
+          p.prog = 1;
+        }
         else if (p.prog > 0) p.prog++;
-        if (p.prog >= m.time) { p.out = m.output; p.prog = 0; }
+        if (p.prog >= m.time) { p.out = p.making || m.output; p.outLeft = (m.make || 1) - 1; p.prog = 0; }
       }
     }
 
@@ -1105,7 +1119,7 @@ export default function createGame({ root, buzz = () => {} }) {
   // Storage chips in the tool bar
   function updateStore() {
     if (!els.store) return;
-    const items = ['ingot', 'ore', 'gear', 'coal', 'steel'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
+    const items = ['ingot', 'ore', 'gear', 'coal', 'steel', 'copper', 'copperingot', 'wire'].filter((k) => k === 'ingot' || have(k) || save.open.lifetime[k]);
     const html = `<div class="wh-m-head"><span>${hasHub() ? 'HUB storage' : 'Landing kit'}</span></div><div class="wh-store-row">` + items.map((k) => `<span class="pf-chip-store ${k === 'ingot' && have(k) < 10 ? 'low' : ''}" title="${nm(k)}"><img src="${new URL(`./art/${k}.png`, import.meta.url).href}" alt="${nm(k)}"><b>${have(k)}</b></span>`).join('') + '</div>';
     if (html !== storeHtml) { els.store.innerHTML = html; storeHtml = html; }
   }
@@ -1460,7 +1474,8 @@ export default function createGame({ root, buzz = () => {} }) {
         save.open.hub = { ...g.landing }; save.open.collected = []; save.open.welcomed = true; save.open.v = WORLD_VERSION;
       }
       // v3 worlds: coal deposits appear out in the dark, everything else stays as it was
-      if (save.open && save.open.v === 3) save.open.v = WORLD_VERSION;
+      // v4 worlds: copper deposits appear the same way; milestone 6 is now Wired up, then Heavy industry
+      if (save.open && (save.open.v === 3 || save.open.v === 4)) save.open.v = WORLD_VERSION;
       if (save.open && save.open.v !== WORLD_VERSION) { save.open = null; save.layouts.open = []; if (save.current === 'open') save.current = null; }
       window.addEventListener('resize', onResize);
       window.addEventListener('keydown', onKey);

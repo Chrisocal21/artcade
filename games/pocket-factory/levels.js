@@ -10,14 +10,19 @@ export const ITEMS = {
   ingot: { name: 'Ingot', color: '#f2a93b' },
   gear:  { name: 'Gear',  color: '#b8c0cc' },
   coal:  { name: 'Coal',  color: '#2e2f33' },
-  steel: { name: 'Steel', color: '#8fa3b8' }
+  steel: { name: 'Steel', color: '#8fa3b8' },
+  copper: { name: 'Copper ore', color: '#c8743a' },
+  copperingot: { name: 'Copper ingot', color: '#d9823f' },
+  wire:  { name: 'Wire',  color: '#e0a050' }
 };
 
 export const MACHINES = {
-  smelter: { name: 'Smelter', input: 'ore', need: 1, output: 'ingot', time: 8 },
+  // the Smelter takes iron or copper ore and picks its recipe from whatever arrives first
+  smelter: { name: 'Smelter', input: 'ore', need: 1, output: 'ingot', time: 8, recipes: { ore: 'ingot', copper: 'copperingot' } },
   press:   { name: 'Press', input: 'ingot', need: 2, output: 'gear', time: 8, sprite: 'assembler' },
   // two ingredients: takes lines in the back and both sides, so ore and coal can arrive separately
-  foundry: { name: 'Foundry', in: { ore: 1, coal: 1 }, output: 'steel', time: 10, sides: true }
+  foundry: { name: 'Foundry', in: { ore: 1, coal: 1 }, output: 'steel', time: 10, sides: true },
+  wiremill: { name: 'Wire mill', input: 'copperingot', need: 1, output: 'wire', make: 2, time: 8 }
 };
 
 export const chapters = [

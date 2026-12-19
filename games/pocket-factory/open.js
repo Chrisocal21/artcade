@@ -2,7 +2,7 @@
 // Pure data and functions. The engine in game.js plays it like a level with level.open = true.
 // Building costs materials from hub storage; milestones are paid from storage and unlock machines.
 
-export const WORLD_VERSION = 4;
+export const WORLD_VERSION = 5;
 export const SIZES = {
   small:  { label: 'Small',  w: 64,  h: 40 },
   medium: { label: 'Medium', w: 96,  h: 60 },
@@ -31,8 +31,9 @@ export const PHASES = [
   { name: 'First metal', ship: { ingot: 60 },            unlock: ['splitter', 'merger'], note: 'Smelt ore into ingots. Ingots pay for everything you build, so keep them flowing.' },
   { name: 'Scale up',    ship: { ingot: 200 },           unlock: ['press'],              note: 'The best deposits are further out. Belt your way into the dark to find them.' },
   { name: 'Gear works',  ship: { gear: 60, ingot: 100 }, unlock: ['foundry'],            note: 'Press ingots into gears. Coal and steel come next.' },
-  { name: 'Steel age',   ship: { steel: 60 },            unlock: [],                     note: 'Coal sits in black deposits out in the dark. Feed ore into the back of a Foundry and coal into a side.' },
-  { name: 'Heavy industry', ship: { steel: 150, gear: 80 }, unlock: [],                  note: 'Run more Foundries side by side. Steel is the backbone of everything that comes next.' }
+  { name: 'Steel age',   ship: { steel: 60 },            unlock: ['wiremill'],            note: 'Coal sits in black deposits out in the dark. Feed ore into the back of a Foundry and coal into a side.' },
+  { name: 'Wired up',    ship: { copperingot: 40, wire: 120 }, unlock: [],               note: 'Copper sits in orange deposits. Any Smelter turns copper ore into copper ingots, and a Wire mill turns each ingot into two wire.' },
+  { name: 'Heavy industry', ship: { steel: 150, wire: 200, gear: 80 }, unlock: [],       note: 'Run more Foundries and Wire mills side by side. Steel and wire are the backbone of everything that comes next.' }
 ];
 export const START_TOOLS = ['miner', 'belt', 'erase'];
 
@@ -43,6 +44,7 @@ export const BUILD = [
   { tab: 'Production', id: 'smelter',  name: 'Smelter',  unlock: 0,  desc: 'Iron ore in the back, an ingot out the front.' },
   { tab: 'Production', id: 'press',    name: 'Press',    unlock: 2,  desc: 'Two ingots in, one gear out.' },
   { tab: 'Production', id: 'foundry',  name: 'Foundry',  unlock: 3,  desc: 'Iron ore and coal in, steel out. Takes lines in the back and both sides.' },
+  { tab: 'Production', id: 'wiremill', name: 'Wire mill', unlock: 4, desc: 'One copper ingot in, two wire out.' },
   { tab: 'Logistics',  id: 'belt',     name: 'Belt',     unlock: -1, desc: 'Drag to lay a line. Tap a belt to turn it.' },
   { tab: 'Logistics',  id: 'splitter', name: 'Splitter', unlock: 1,  desc: 'One line in, shared out to the front and both sides.' },
   { tab: 'Logistics',  id: 'merger',   name: 'Merger',   unlock: 1,  desc: 'Joins up to three lines into one.' }
@@ -52,7 +54,7 @@ export const TABS = ['Production', 'Logistics', 'Special'];
 // What each piece costs to build, paid from hub storage. Erasing refunds it in full.
 export const COSTS = {
   hub: {}, belt: { ingot: 1 }, miner: { ingot: 8 }, smelter: { ingot: 10 },
-  splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }, foundry: { ingot: 20, gear: 10 }
+  splitter: { ingot: 4 }, merger: { ingot: 4 }, press: { ingot: 15 }, foundry: { ingot: 20, gear: 10 }, wiremill: { steel: 10, ingot: 10 }
 };
 export const START_STORAGE = { ingot: 60 };
 
@@ -157,7 +159,7 @@ export function generateWorld(settings, seed) {
   while (!coal.length && tries++ < 400) {
     const a = rc() * Math.PI * 2, dist = 12 + rc() * 3;
     const x = Math.round(hub.x + Math.cos(a) * dist), y = Math.round(hub.y + Math.sin(a) * dist);
-    if (freeAt(x, y)) { coal.push({ x, y, item: 'coal', every: 8 }); taken.add(`${x},${y}`); }
+    if (freeAt(x, y)) { coal.push({ x, y, item: 'coal', every: 8, late: true }); taken.add(`${x},${y}`); }
   }
   tries = 0;
   while (coal.length < coalTarget && tries++ < 6000) {
@@ -165,10 +167,34 @@ export function generateWorld(settings, seed) {
     if (near(x, y, 10) || !freeAt(x, y)) continue;
     const out = Math.hypot(x - hub.x, y - hub.y) / far;
     const every = out > 0.6 && rc() < 0.5 ? 3 : out > 0.3 && rc() < 0.6 ? 4 : 8;
-    coal.push({ x, y, item: 'coal', every });
+    coal.push({ x, y, item: 'coal', every, late: true });
     taken.add(`${x},${y}`);
   }
   deposits.push(...coal);
+
+  // Copper deposits (world v5), again on their own stream so coal and everything before stay put
+  const rq = rng((seed ^ 0xc0ff3e) >>> 0);
+  const copperTarget = Math.max(3, Math.round(target * 0.35));
+  const copper = [];
+  const freeCu = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && !taken.has(`${x},${y}`)
+    && !deposits.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 3)
+    && !copper.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 4);
+  tries = 0;
+  while (!copper.length && tries++ < 400) {
+    const a = rq() * Math.PI * 2, dist = 11 + rq() * 3;
+    const x = Math.round(hub.x + Math.cos(a) * dist), y = Math.round(hub.y + Math.sin(a) * dist);
+    if (freeCu(x, y)) { copper.push({ x, y, item: 'copper', every: 8, late: true }); taken.add(`${x},${y}`); }
+  }
+  tries = 0;
+  while (copper.length < copperTarget && tries++ < 6000) {
+    const x = 1 + Math.floor(rq() * (w - 2)), y = 1 + Math.floor(rq() * (h - 2));
+    if (near(x, y, 10) || !freeCu(x, y)) continue;
+    const out = Math.hypot(x - hub.x, y - hub.y) / far;
+    const every = out > 0.6 && rq() < 0.5 ? 3 : out > 0.3 && rq() < 0.6 ? 4 : 8;
+    copper.push({ x, y, item: 'copper', every, late: true });
+    taken.add(`${x},${y}`);
+  }
+  deposits.push(...copper);
 
   return {
     id: 'open', open: true, name: 'Your factory', drops, landing: { x: hub.x, y: hub.y },
