@@ -5,7 +5,7 @@
 - Codex: reviews, tests, bug fixes (owns the test files; Claude runs them before each push)
 
 ## Now
-- [ ] [codex] Review the backup change (branch claude/backup-guest-saves; files: js/save.js, js/main.js, sw.js)
+- [ ] [codex] Review the backup change (commit 8fbce7a, live on main; files: js/save.js, js/main.js, sw.js)
 - [ ] [codex] Set up tests/ from the Playwright bot scripts (waiting: they are still in the old cloud workspace)
 
 ## Next
@@ -15,7 +15,7 @@
 - [ ] Fit the Solitaire, Mahjong and Sketchpad banners once ChatGPT commits them (owner TBD)
 
 ## Done
-- [x] [claude] Include guest game progress in the backup (Dec 19, on branch claude/backup-guest-saves, not merged)
+- [x] [claude] Include guest game progress in the backup (Dec 19, live)
 - [x] [claude] Add project docs and task board (Dec 19)
 
 ## Handoff notes
