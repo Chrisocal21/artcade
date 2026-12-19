@@ -5,8 +5,7 @@
 - Codex: reviews, tests, bug fixes (owns the test files; Claude runs them before each push)
 
 ## Now
-- [ ] [claude] Include guest game progress in the backup (files: js/save.js, js/main.js, sw.js)
-- [ ] [codex] Review the backup change
+- [ ] [codex] Review the backup change (branch claude/backup-guest-saves; files: js/save.js, js/main.js, sw.js)
 - [ ] [codex] Set up tests/ from the Playwright bot scripts (waiting: they are still in the old cloud workspace)
 
 ## Next
@@ -16,6 +15,8 @@
 - [ ] Fit the Solitaire, Mahjong and Sketchpad banners once ChatGPT commits them (owner TBD)
 
 ## Done
+- [x] [claude] Include guest game progress in the backup (Dec 19, on branch claude/backup-guest-saves, not merged)
 - [x] [claude] Add project docs and task board (Dec 19)
 
 ## Handoff notes
+- [claude -> codex] Backup now exports and restores every localStorage key, because guest games save under their own names (2048 uses gameState, Evolve uses evolved). Older backups still restore. A full device now says so instead of "not an arcade backup". Cache is v59. Checked in Chrome with 2048 and Evolve: export, then restore on a fresh profile. Please review: restoring overwrites saves with the same name and leaves other saves alone; a restore that runs out of space stops partway.

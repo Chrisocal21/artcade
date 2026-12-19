@@ -23,20 +23,21 @@ export function lastPlayed() {
   return localStorage.getItem(PREFIX + 'last');
 }
 
-// Backup: every arcade key in one JSON file.
+// Backup: everything saved on this address in one JSON file. Guest games save under
+// their own names (2048, Evolve, Paint...), so every key is kept, not just arcade ones.
 export function exportAll() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k.startsWith(PREFIX)) data[k] = localStorage.getItem(k);
+    data[k] = localStorage.getItem(k);
   }
   return JSON.stringify({ arcadeBackup: 1, savedAt: new Date().toISOString(), data }, null, 2);
 }
 
 export function importAll(text) {
   const parsed = JSON.parse(text);
-  if (!parsed || parsed.arcadeBackup !== 1 || typeof parsed.data !== 'object') throw new Error('Not an arcade backup');
+  if (!parsed || parsed.arcadeBackup !== 1 || !parsed.data || typeof parsed.data !== 'object') throw new Error('Not an arcade backup');
   for (const [k, v] of Object.entries(parsed.data)) {
-    if (k.startsWith(PREFIX)) localStorage.setItem(k, v);
+    if (typeof v === 'string') localStorage.setItem(k, v);
   }
 }

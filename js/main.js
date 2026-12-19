@@ -322,8 +322,10 @@ function openSettings() {
     try {
       importAll(await file.text());
       msg.textContent = 'Backup restored.';
-    } catch {
-      msg.textContent = 'That file is not an arcade backup.';
+    } catch (err) {
+      msg.textContent = err.name === 'QuotaExceededError'
+        ? 'Storage is full, so only part of the backup was restored.'
+        : 'That file is not an arcade backup.';
     }
   });
 
