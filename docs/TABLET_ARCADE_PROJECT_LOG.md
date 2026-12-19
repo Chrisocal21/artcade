@@ -1,4 +1,4 @@
-# Artcade (Tablet Arcade) — Project Log
+# Ourcade (Tablet Arcade) — Project Log
 
 ## 2026-12-13 — Project opened
 - Idea: single-player offline arcade for the tablet, for Chris to play on flights. Audience of one.
@@ -63,3 +63,8 @@
 
 ## 2026-12-19 — Docs refreshed for the move to desktop
 - All Artcade docs updated and copied to Chris's Desktop. New ARTCADE_DESKTOP_HANDOFF.md for picking up the work on the PC.
+
+## 2026-12-19 — Renamed to Ourcade
+- The app is now **Ourcade** at ourcade.probablyfinestudios.com. Artcade stays as the name of the repo, the Vercel projects, the doc files and the hidden storage.
+- artcade.probablyfinestudios.com keeps working until all saves are moved.
+- The backup now includes guest game progress and the Sketchpad drawing.

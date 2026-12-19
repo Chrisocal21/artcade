@@ -1,5 +1,5 @@
 // Pocket Factory: factory building as a puzzle.
-// Follows the Artcade game contract: start(state) pause() resume() getState() getSummary() destroy()
+// Follows the Ourcade game contract: start(state) pause() resume() getState() getSummary() destroy()
 import { chapters, allLevels, ITEMS, MACHINES } from './levels.js';
 import { SIZES, RICHNESS, DEPOSITS, PACE, DEFAULTS, PHASES, COSTS, START_STORAGE, WORLD_VERSION, BUILD, TABS, phaseNeeds, toolsFor, generateWorld, newSeed } from './open.js';
 

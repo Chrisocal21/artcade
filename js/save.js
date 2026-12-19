@@ -1,4 +1,7 @@
-// Save service. Everything lives on the device in localStorage.
+// Save service. Everything lives on the device in localStorage,
+// except the Sketchpad drawing, which has its own store.
+import { getPage, putPage } from '../games/sketchpad/store.js';
+
 const PREFIX = 'arcade:v1:';
 
 export function loadGame(id) {
@@ -25,19 +28,40 @@ export function lastPlayed() {
 
 // Backup: everything saved on this address in one JSON file. Guest games save under
 // their own names (2048, Evolve, Paint...), so every key is kept, not just arcade ones.
-export function exportAll() {
+// The Sketchpad drawing goes in as well, with its picture written as text.
+export async function exportAll() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     data[k] = localStorage.getItem(k);
   }
-  return JSON.stringify({ arcadeBackup: 1, savedAt: new Date().toISOString(), data }, null, 2);
+  let sketchpad, drawingFailed = false;
+  try {
+    const page = await getPage('page1');
+    if (page) sketchpad = { ...page, base: page.base ? await blobToUrl(page.base) : null };
+  } catch { drawingFailed = true; } // the game saves still matter, so export those
+  return { text: JSON.stringify({ arcadeBackup: 1, savedAt: new Date().toISOString(), data, sketchpad }), drawingFailed };
 }
 
-export function importAll(text) {
+function blobToUrl(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+export async function importAll(text) {
   const parsed = JSON.parse(text);
   if (!parsed || parsed.arcadeBackup !== 1 || !parsed.data || typeof parsed.data !== 'object') throw new Error('Not an arcade backup');
   for (const [k, v] of Object.entries(parsed.data)) {
     if (typeof v === 'string') localStorage.setItem(k, v);
+  }
+  const page = parsed.sketchpad;
+  if (page && typeof page === 'object') {
+    const base = typeof page.base === 'string' && page.base.startsWith('data:image/')
+      ? await (await fetch(page.base)).blob() : null;
+    await putPage('page1', { ...page, base });
   }
 }

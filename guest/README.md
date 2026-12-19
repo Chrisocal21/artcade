@@ -1,7 +1,7 @@
 # Guest games
 
-Free open-source games included in Artcade for personal offline play. Each folder keeps its original license.
-Changes made for Artcade: ads, analytics, store badges, share buttons and outside links removed; remote libraries (jQuery) bundled locally so everything runs offline.
+Free open-source games included in Ourcade for personal offline play. Each folder keeps its original license.
+Changes made for Ourcade: ads, analytics, store badges, share buttons and outside links removed; remote libraries (jQuery) bundled locally so everything runs offline.
 
 | Folder | Game | Author | License |
 |---|---|---|---|

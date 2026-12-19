@@ -22,6 +22,6 @@ Decided Dec 13, 2026; updated Dec 19. Replaces the old copy-and-paste-into-vscod
 - Hosting: Vercel.
 
 ## Projects on this workflow
-- Artcade (Chrisocal21/artcade)
+- Ourcade (Chrisocal21/artcade)
 - Continental Drift (Chrisocal21/continental-drift)
 - Any future tablet project

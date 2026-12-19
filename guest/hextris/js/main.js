@@ -375,4 +375,4 @@ function showHelp() {
 	$('#helpScreen').fadeToggle(150, "linear");
 }
 
-// Artcade: remote ad script removed
+// Ourcade: remote ad script removed

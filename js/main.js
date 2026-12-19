@@ -1,4 +1,4 @@
-// Artcade shell: Home screen, game host, pause menu, settings, autosave.
+// Ourcade shell: Home screen, game host, pause menu, settings, autosave.
 import { games, categories } from '../games/registry.js';
 import { loadGame, saveGame, exportAll, importAll } from './save.js';
 import { getSettings, setSetting, buzz } from './settings.js';
@@ -83,7 +83,7 @@ function renderHome() {
       <main class="home">
         <div class="home-inner">
           <header class="home-header">
-            <h1>Artcade</h1>
+            <h1>Ourcade</h1>
             <div class="home-actions">
               <div class="rail-status ${ready ? 'ready' : ''}" id="offline-badge" role="status">${icons.plane}<span>${ready ? 'Offline ready' : 'Offline setup'}</span></div>
               <button type="button" class="chip install" id="install-btn" ${installEvent ? '' : 'hidden'}>${icons.download}<span>Install</span></button>
@@ -300,18 +300,21 @@ function openSettings() {
   overlay.querySelectorAll('[data-set]').forEach((input) =>
     input.addEventListener('change', () => { setSetting(input.dataset.set, input.checked); buzz(); }));
 
-  overlay.addEventListener('click', (e) => {
+  overlay.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'close') { overlay.remove(); if (!active) renderHome(); }
     if (act === 'download-all') downloadAll(msg);
     if (act === 'export') {
-      const blob = new Blob([exportAll()], { type: 'application/json' });
+      const { text, drawingFailed } = await exportAll();
+      const blob = new Blob([text], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `artcade-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `ourcade-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
-      msg.textContent = 'Backup exported.';
+      msg.textContent = drawingFailed
+        ? 'Backup exported, but the Sketchpad drawing could not be included.'
+        : 'Backup exported.';
     }
     if (act === 'import') overlay.querySelector('#import-file').click();
   });
@@ -320,7 +323,7 @@ function openSettings() {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      importAll(await file.text());
+      await importAll(await file.text());
       msg.textContent = 'Backup restored.';
     } catch (err) {
       msg.textContent = err.name === 'QuotaExceededError'

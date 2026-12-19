@@ -1,5 +1,5 @@
-// Runs a guest (open-source) game inside Artcade, full screen, under the
-// Artcade pause button. The guest keeps its own saving inside its frame.
+// Runs a guest (open-source) game inside Ourcade, full screen, under the
+// Ourcade pause button. The guest keeps its own saving inside its frame.
 export default function createGuest({ root, meta }) {
   let state = { plays: 0 };
   let frame = null;

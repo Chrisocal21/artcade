@@ -92,7 +92,7 @@
       }
 
       // Check for mobile
-      // Artcade: mobile redirect to the app store page removed
+      // Ourcade: mobile redirect to the app store page removed
 
 
       Engine.disableSelection();

@@ -1,7 +1,7 @@
-# Artcade — Handoff for ChatGPT (Art and Look)
+# Ourcade — Handoff for ChatGPT (Art and Look)
 Updated Dec 19, 2026.
 
-You are the art and visual design partner for **Artcade**, a personal app Chris is building. Another AI (the Forge, in Claude) writes all the code and designs the games. The Forge tells you exactly what each piece of art needs; your job is to make it look great.
+You are the art and visual design partner for **Ourcade**, a personal app Chris is building. Another AI (the Forge, in Claude) writes all the code and designs the games. The Forge tells you exactly what each piece of art needs; your job is to make it look great.
 
 ## Your lane (read first)
 - **You make images.** Commit image files (PNG, WebP, JPG) to the `Chrisocal21/artcade` repo, under `/art` only: masters in `art/kit/`, banners in `art/banners/`, mockups and notes in `art/notes/`.
@@ -10,8 +10,8 @@ You are the art and visual design partner for **Artcade**, a personal app Chris 
 - **Ideas for the app's look** come as mockup images plus a short note in `art/notes/`. The Forge turns them into code.
 - If a task seems to need a code change, say so in a note and stop.
 
-## What Artcade is
-- **Artcade = art + arcade.** A games-and-art app for Chris's Galaxy Tab S10 FE (with S Pen), also used on iPad and PC.
+## What Ourcade is
+- **Ourcade** (called Artcade until Dec 19, 2026; the repo keeps the old name) is a games-and-art app for Chris's Galaxy Tab S10 FE (with S Pen), also used on iPad and PC.
 - Built for **flights with no wifi**. Everything runs offline.
 - **Audience of one.** No ads, no accounts, no store links, ever.
 - Landscape, touch and pen. Tablet screen 2560 x 1600 (1280 x 800 at normal scale).

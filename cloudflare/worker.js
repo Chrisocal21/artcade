@@ -1,4 +1,5 @@
-// Serves Artcade at artcade.probablyfinestudios.com.
+// Serves Ourcade at ourcade.probablyfinestudios.com, and at the first address,
+// artcade.probablyfinestudios.com, until all saves are moved off it.
 // Vercel still hosts the app; this only passes requests through to it.
 const ORIGIN = 'artcade-kappa.vercel.app';
 

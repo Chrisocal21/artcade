@@ -1,11 +1,11 @@
-# Artcade Game Banners (for ChatGPT)
+# Ourcade Game Banners (for ChatGPT)
 Updated Dec 19, 2026. Items 1 to 13 are done and live. Items 14 to 16 (house games) are next.
 
 ## Rules for every banner
 - Size 1280 x 576, PNG.
 - Commit to `art/banners/<id>.png` in Chrisocal21/artcade. Images only, no code.
 - Same look as the Pocket Factory banner: rich, painted game key art, real-life colors, soft lighting, depth.
-- No text, no titles, no logos, no UI. Artcade adds the name.
+- No text, no titles, no logos, no UI. Ourcade adds the name.
 - Keep the left third calm and darker (the game name sits there). Put the main subject center-right.
 - Everything original. Do not copy any existing game's logo, mascot or screenshot.
 

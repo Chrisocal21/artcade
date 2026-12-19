@@ -1,5 +1,5 @@
-// Solitaire (Klondike) - Artcade house game.
-// Follows the Artcade game contract: start(state) pause() resume() getState() getSummary() destroy()
+// Solitaire (Klondike) - Ourcade house game.
+// Follows the Ourcade game contract: start(state) pause() resume() getState() getSummary() destroy()
 
 const SUITS = ['♠', '♥', '♦', '♣']; // spade heart diamond club
 const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];

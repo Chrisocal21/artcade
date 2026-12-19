@@ -1,7 +1,8 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
+// These cache names keep the app's first name, so devices don't lose their downloaded games.
 const GUESTS = 'artcade-guests';   // downloaded guest games survive app updates
-const VERSION = 'artcade-v60';
+const VERSION = 'artcade-v61';
 const FILES = [
   './',
   'index.html',
@@ -73,6 +74,7 @@ const FILES = [
   'games/mahjong/game.js',
   'games/mahjong/style.css',
   'games/sketchpad/game.js',
+  'games/sketchpad/store.js',
   'games/sketchpad/style.css',
   'art/mahjong.svg',
   'art/banners/puzzles.jpg',

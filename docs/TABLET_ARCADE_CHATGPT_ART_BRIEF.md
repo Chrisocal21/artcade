@@ -1,4 +1,4 @@
-# Artcade — ChatGPT Art Brief (superseded)
+# Ourcade — ChatGPT Art Brief (superseded)
 
 Superseded Dec 19, 2026. This was the first brief (Dec 13–14). Everything it asked for is either done or replaced. Use these instead:
 - **ARTCADE_CHATGPT_HANDOFF.md**: ChatGPT's lane, rules and the current Pocket Factory art standard.

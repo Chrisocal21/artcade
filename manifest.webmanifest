@@ -1,6 +1,6 @@
 {
-  "name": "Artcade",
-  "short_name": "Artcade",
+  "name": "Ourcade",
+  "short_name": "Ourcade",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -1,4 +1,4 @@
-# Artcade Industrial Kit — Style Bible and Asset List
+# Ourcade Industrial Kit — Style Bible and Asset List
 Updated Dec 19, 2026. Reusable art library for Pocket Factory and future games (Supplyline, Dispatch, Flip Shop). Made by ChatGPT, wired in by the Forge.
 
 The original Dec 13 standard (60-degree three-quarter view, 4-facing 1024 sprite sheets) was replaced when Pocket Factory settled on 2D top-down on Dec 14. The rules below are the ones in use.

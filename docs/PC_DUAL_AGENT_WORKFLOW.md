@@ -1,6 +1,6 @@
 # PC Dual-Agent Workflow (Claude Code + Codex)
 
-Decided Dec 15, 2026. The PC counterpart to TABLET_BUILD_WORKFLOW.md. For Artcade specifics on the PC, see ARTCADE_DESKTOP_HANDOFF.md.
+Decided Dec 15, 2026. The PC counterpart to TABLET_BUILD_WORKFLOW.md. For Ourcade specifics on the PC, see ARTCADE_DESKTOP_HANDOFF.md.
 
 ## The setup
 - VS Code on the PC with two official extensions side by side.

@@ -1,4 +1,4 @@
-# Artcade — Progress Tracker
+# Ourcade — Progress Tracker
 
 ## Status: Pocket Factory has iron, steel and copper tiers with the full ChatGPT skin (Dec 19, 2026)
 Repo: Chrisocal21/artcade (main, up to date, commit 4c26474). Vercel auto-deploys. Cache version artcade-v58.

@@ -1,5 +1,5 @@
-// Mahjong (tile matching solitaire) - Artcade house game.
-// Follows the Artcade game contract: start(state) pause() resume() getState() getSummary() destroy()
+// Mahjong (tile matching solitaire) - Ourcade house game.
+// Follows the Ourcade game contract: start(state) pause() resume() getState() getSummary() destroy()
 // Every deal is built backwards from a solved board, so it can always be cleared.
 
 // ---------- layout: classic turtle, 144 tiles ----------

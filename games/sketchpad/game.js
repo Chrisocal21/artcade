@@ -1,6 +1,8 @@
-// Sketchpad - Artcade house drawing app, made for the S Pen.
-// Follows the Artcade game contract: start(state) pause() resume() getState() getSummary() destroy()
+// Sketchpad - Ourcade house drawing app, made for the S Pen.
+// Follows the Ourcade game contract: start(state) pause() resume() getState() getSummary() destroy()
 // Drawings are kept in IndexedDB (too big for the shell's localStorage save).
+
+import { getPage, putPage } from './store.js';
 
 const COLORS = ['#1d1f24', '#ffffff', '#8a8f98', '#c8302c', '#f08a4b', '#f2c94c', '#6fbf73', '#2f8a4a', '#4fb0e0', '#2a6fb0', '#9b7bd4', '#e07aa0', '#8a5a3c', '#f6e3c4'];
 const TOOLS = {
@@ -10,18 +12,6 @@ const TOOLS = {
   eraser: { label: 'Eraser', min: 0.6, alpha: 1 }
 };
 const MAX_STROKES = 120; // older strokes get baked into the base image
-
-// ---------- tiny IndexedDB helper ----------
-function db() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('artcade-sketchpad', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('pages');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-async function idbPut(k, v) { const d = await db(); return new Promise((res) => { const t = d.transaction('pages', 'readwrite'); t.objectStore('pages').put(v, k); t.oncomplete = res; t.onerror = res; }); }
-async function idbGet(k) { const d = await db(); return new Promise((res) => { const q = d.transaction('pages').objectStore('pages').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }
 
 export default function createGame({ root, buzz = () => {} }) {
   const link = document.createElement('link');
@@ -228,7 +218,7 @@ export default function createGame({ root, buzz = () => {} }) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       const d = new Date();
-      a.download = `artcade-sketch-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getHours()}${String(d.getMinutes()).padStart(2, '0')}.png`;
+      a.download = `ourcade-sketch-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getHours()}${String(d.getMinutes()).padStart(2, '0')}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, 'image/png');
@@ -244,10 +234,10 @@ export default function createGame({ root, buzz = () => {} }) {
     if (!dirty) return;
     dirty = false;
     // bake everything into one image; strokes are kept too so undo survives a restart
-    base.toBlob((blob) => idbPut('page1', { base: blob, strokes, tool, color, size }), 'image/png');
+    base.toBlob((blob) => putPage('page1', { base: blob, strokes, tool, color, size }).catch(() => {}), 'image/png');
   }
   async function restore() {
-    const d = await idbGet('page1').catch(() => null);
+    const d = await getPage('page1').catch(() => null);
     if (!d) return;
     if (d.base) {
       const img = await createImageBitmap(d.base);

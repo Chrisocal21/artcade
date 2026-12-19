@@ -1,4 +1,4 @@
-/* Pocket Factory screens. Uses Artcade's shared colors. */
+/* Pocket Factory screens. Uses Ourcade's shared colors. */
 .pf { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 20px 96px 20px 28px; position: relative; }
 .pf-top { display: flex; align-items: center; gap: 20px; min-height: 52px; }
 .pf-h1 { font-size: 24px; font-weight: 700; margin-top: 2px; }

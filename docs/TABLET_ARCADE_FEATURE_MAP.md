@@ -1,9 +1,9 @@
-# Artcade — Feature Map
-(Docs keep the TABLET_ARCADE_ file names; the app is named Artcade.)
+# Ourcade — Feature Map
+(Called Artcade until Dec 19, 2026. The doc file names, the GitHub repo, the Vercel projects and some hidden storage names keep the old name.)
 Updated Dec 19, 2026.
 
 ## What it is
-**Artcade**: art plus arcade. A single-player games-and-art app built for flights. Works fully with no wifi. Audience of one.
+**Ourcade**: a single-player games-and-art app built for flights. Works fully with no wifi. Audience of one.
 - Main device: Galaxy Tab S10 FE (S Pen), landscape. Must also work on iPad and PC.
 - Goal: a huge library so Chris is never bored. Our own house games, free open-source guest games, and S Pen art tools.
 
@@ -13,7 +13,7 @@ Updated Dec 19, 2026.
 - Flight rules: autosave every few seconds, instant pause, resume where you left off, sound off by default.
 - No accounts, no server, no network calls. Saves live on the device.
 - **No ads, ever.** Any ad, tracking or "rate us" code is removed before a guest game goes in.
-- **Every game must feel like part of Artcade.** No outside portals, store links, sign-ins or other branding screens.
+- **Every game must feel like part of Ourcade.** No outside portals, store links, sign-ins or other branding screens.
 
 ## Workflow and lanes
 - Repo: Chrisocal21/artcade (main). Vercel deploys automatically on push.

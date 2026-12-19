@@ -1,11 +1,11 @@
-# Artcade — Open Questions
+# Ourcade — Open Questions
 Updated Dec 19, 2026.
 
 1. Concrete tier: what does concrete need (a new deposit like limestone, and a Constructor?), and what does it unlock?
 2. Milestones 6 (Wired up) and 7 (Heavy industry) unlock nothing. What should they give: power, a new building, research?
 3. 2x2 HUB with 8 ports: worth doing alongside the next tier?
 4. Bot test scripts live only in the cloud workspace. Commit them to the repo (a tests/ folder) so desktop sessions can run them?
-5. Castle Builder: fold it into Artcade as the touch-first voxel builder, or keep it separate?
+5. Castle Builder: fold it into Ourcade as the touch-first voxel builder, or keep it separate?
 6. Sketchpad needs a real S Pen test on the tablet.
 
 ## Settled
