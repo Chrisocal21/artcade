@@ -1,5 +1,7 @@
 # ARTCADE INDUSTRIAL KIT — STYLE BIBLE
 
+> **Superseded Dec 14, 2026. Do not follow the rules below.** Pocket Factory art is now straight top-down, 256x256, with 102px belts. The current standard is in `docs/ARTCADE_INDUSTRIAL_KIT.md`.
+
 A reusable art library for Pocket Factory and future games. Every piece must match the approved Smelter.
 
 ## STYLE
