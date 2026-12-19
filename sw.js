@@ -1,7 +1,7 @@
 // Offline cache. Bump VERSION whenever any file changes.
 // Every file the arcade uses must be listed in FILES.
 const GUESTS = 'artcade-guests';   // downloaded guest games survive app updates
-const VERSION = 'artcade-v59';
+const VERSION = 'artcade-v60';
 const FILES = [
   './',
   'index.html',
@@ -94,17 +94,28 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
+// Guest pages fixed in v60: Evolve starts offline, puzzles no longer jump to an outside site.
+const FIXED_IN_60 = /\/guest\/(evolve\/index|puzzles\/[^/]+)\.html$/;
+
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== GUESTS).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    // Coming from an older version: drop the old copies of those pages once, so the new ones load
+    if (keys.some((k) => /^artcade-v\d+$/.test(k) && Number(k.slice(9)) < 60)) {
+      const guests = await caches.open(GUESTS);
+      const stale = (await guests.keys()).filter((r) => FIXED_IN_60.test(new URL(r.url).pathname));
+      await Promise.all(stale.map((r) => guests.delete(r)));
+    }
+    await Promise.all(keys.filter((k) => k !== VERSION && k !== GUESTS).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  // Download lists always come fresh, so a corrected list reaches devices that saw an old one
+  if (url.pathname.endsWith('/files.json')) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
       // Anything from a guest game that loads while online is kept for offline play

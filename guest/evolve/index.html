@@ -17,7 +17,24 @@
     <script src="vendor/Sortable.min.js"></script>
     <script src="vendor/chart.min.js"></script>
     <script src="lib/lz-string.min.js"></script>
-    <script src="evolve/main.js" type="module"></script>
+    <script type="module">
+      // Artcade: Evolve loads its text with blocking requests, which skip the offline cache.
+      // Load the text the normal way first, hand it over, then start the game.
+      const texts = {};
+      let locale = 'en-US';
+      try { locale = JSON.parse(LZString.decompressFromUTF16(localStorage.getItem('evolved'))).settings.locale || locale; } catch {}
+      const names = ['strings/strings.json'];
+      if (locale !== 'en-US') names.push(`strings/strings.${locale}.json`);
+      await Promise.all(names.map(async (name) => {
+        try { const res = await fetch(name); if (res.ok) texts[name] = await res.json(); } catch {}
+      }));
+      const getJSON = $.getJSON;
+      $.getJSON = function (url, done) {
+        if (texts[url]) return done(texts[url]);
+        return getJSON.apply(this, arguments);
+      };
+      await import('./evolve/main.js');
+    </script>
 <style>.external-links{display:none!important}</style></head>
 <body>
     <style>

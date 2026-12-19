@@ -125,20 +125,6 @@
 <script src="js/lib/jquery.min.js"></script>
 <!--<![endif]-->
 <script>
-    jQuery(function($) {
-        var isCompatible = window.CSS && CSS.supports("selector(& .foo)")
-            && typeof Array.prototype.at === "function";
-        if (isCompatible) {
-            var $banner = $('#new-version');
-            $banner.find('.close').on('click', function() {
-                $banner.hide();
-            });
-            $banner.show();
-            window.location.href = "https://puzzles.twistymaze.com/sixteen";
-        }
-    });
-</script>
-<script>
     jQuery('noscript').hide(); // IE8
     Module = {};
     Module['noInitialRun'] = true;

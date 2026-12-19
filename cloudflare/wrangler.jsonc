@@ -1,0 +1,10 @@
+// Deploy from this folder with: wrangler deploy
+// Only needed when worker.js changes. Pushing to main updates the app itself.
+{
+  "name": "artcade-address",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "artcade.probablyfinestudios.com", "custom_domain": true }]
+}

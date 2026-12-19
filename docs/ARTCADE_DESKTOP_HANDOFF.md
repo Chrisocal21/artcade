@@ -3,7 +3,8 @@ Dec 19, 2026. Everything needed to pick up Artcade on the PC (Claude Code in VS 
 
 ## Where things stand
 - Repo: github.com/Chrisocal21/artcade, branch main, commit 4c26474. Vercel deploys every push to main.
-- Offline cache version: artcade-v58 (in sw.js).
+- Offline cache version: artcade-v60 (in sw.js).
+- Address: https://artcade.probablyfinestudios.com. A small Cloudflare Worker (cloudflare/) passes requests to the Vercel project `artcade` (artcade-kappa.vercel.app). Pushing to main updates it; redeploy the Worker only if cloudflare/ changes. Saves belong to the address, so always play there.
 - Pocket Factory has three tiers (iron, coal and steel, copper and wire), 7 milestones and every piece of ChatGPT art built in. No placeholders left in Pocket Factory.
 - Waiting on ChatGPT: Solitaire, Mahjong and Sketchpad banners (ARTCADE_GUEST_BANNERS.md items 14 to 16).
 - Next build: the concrete tier, and giving milestones 6 and 7 something to unlock. See TABLET_ARCADE_OPEN_QUESTIONS.md.
